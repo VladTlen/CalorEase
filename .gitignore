@@ -361,3 +361,14 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+Agents.md
+
+# Local secrets
+.env
+appsettings.Local.json
+
+# Tooling
+.idea/
+TestResults/
+coverage*
