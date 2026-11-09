@@ -43,6 +43,8 @@ builder.Services.AddScoped<IProcessingService, ReceiptProcessingService>();
 builder.Services.AddScoped<IEmailReceiver, ImapMessageFetcher>();
 builder.Services.AddScoped<IProductMatcher, ProductMatcher>();
 //builder.Services.AddScoped<IProductCache, ProductCache>();
+builder.Services.AddSingleton<CalorEase.SyncState>();
+builder.Services.AddHostedService<CalorEase.EmailFetchWorker>();
 
 // 6. Парсеры и резолвер
 builder.Services.AddScoped<IReceiptParser, PyaterochkaParser>();

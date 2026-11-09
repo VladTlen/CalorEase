@@ -16,6 +16,9 @@
 - Infrastructure: `Infrastructure/`
 - Telegram bot (new): `CalorEase.TelegramBot/`
 
+## API
+- EmailFetchWorker работает в API, период 15 мин по умолчанию, статус — GET /api/sync/status.
+
 ## Known traps
 - `Quantity / 100` logic is duplicated and inconsistent across `PurchasesController` and `DiaryViewModel`. Never "fix" it inline — extract to a converter with golden tests first.
 - The seeder (`DatabaseSeeder.cs`) overwrites user edits on every API start.
