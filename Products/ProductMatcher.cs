@@ -1,4 +1,4 @@
-﻿using Application.DTOs;
+using Application.DTOs;
 using Application.Interfaces.Repositories;
 using Application.Interfaces.Services;
 using Domain.Entities;
@@ -11,7 +11,7 @@ namespace Products;
 public class ProductMatcher : IProductMatcher
 {
 	private readonly IProductRepository _productRepository;
-	private readonly ProductNameNormalizer _normalizer;
+	private readonly IProductNameNormalizer _normalizer;
 	private readonly int _minSimilarity;
 	private readonly ILogger<ProductMatcher>? _logger;
 
@@ -19,10 +19,14 @@ public class ProductMatcher : IProductMatcher
 	private readonly SemaphoreSlim _lock = new(1, 1);
 	private bool _initialized;
 
-	public ProductMatcher(IProductRepository productRepository, int minSimilarity = 65, ILogger<ProductMatcher>? logger = null)
+	public ProductMatcher(
+		IProductRepository productRepository,
+		IProductNameNormalizer normalizer,
+		int minSimilarity = 65,
+		ILogger<ProductMatcher>? logger = null)
 	{
 		_productRepository = productRepository ?? throw new ArgumentNullException(nameof(productRepository));
-		_normalizer = new ProductNameNormalizer();
+		_normalizer = normalizer ?? throw new ArgumentNullException(nameof(normalizer));
 		_minSimilarity = minSimilarity;
 		_logger = logger;
 	}
@@ -59,24 +63,27 @@ public class ProductMatcher : IProductMatcher
 			return new ProductMatchResult { Score = 0 };
 
 		// Вычисляем лучший результат среди всех ключей
-		var best = _index
-			.Select(kvp => new
-			{
-				Key = kvp.Key,
-				Product = kvp.Value,
-				Score = Fuzz.TokenSortRatio(normalizedInput, kvp.Key)
-			})
-			.OrderByDescending(x => x.Score)
-			.FirstOrDefault();
+		ProductEntity? bestProduct = null;
+		var bestScore = int.MinValue;
 
-		if (best != null && best.Score >= _minSimilarity)
+		foreach (var kvp in _index)
+		{
+			var score = Fuzz.TokenSortRatio(normalizedInput, kvp.Key);
+			if (score > bestScore)
+			{
+				bestScore = score;
+				bestProduct = kvp.Value;
+			}
+		}
+
+		if (bestProduct != null && bestScore >= _minSimilarity)
 		{
 			return new ProductMatchResult
 			{
-				ProductId = best.Product.Id,
-				BestMatch = best.Product.DisplayName,
-				Score = best.Score,
-				ShelfLifeDays = best.Product.ShelfLifeDays
+				ProductId = bestProduct.Id,
+				BestMatch = bestProduct.DisplayName,
+				Score = bestScore,
+				ShelfLifeDays = bestProduct.ShelfLifeDays
 			};
 		}
 

@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input.Platform;
 using CalorEase.Desktop.Services;
@@ -13,7 +13,6 @@ namespace CalorEase.Desktop.ViewModels;
 
 public partial class ReportViewModel : ObservableObject
 {
-	private readonly LocalStorageService _storage;
 	private readonly ApiClient _api;
 
 	[ObservableProperty]
@@ -25,9 +24,8 @@ public partial class ReportViewModel : ObservableObject
 	[ObservableProperty]
 	private string _reportText = string.Empty;
 
-	public ReportViewModel(LocalStorageService storage, ApiClient api)
+	public ReportViewModel(ApiClient api)
 	{
-		_storage = storage;
 		_api = api;
 	}
 
@@ -65,70 +63,6 @@ public partial class ReportViewModel : ObservableObject
 
 		ReportText = sb.ToString();
 	}
-	//[RelayCommand]
-	//private async Task GenerateReport()
-	//{
-	//	if (!StartDate.HasValue || !EndDate.HasValue)
-	//	{
-	//		ReportText = "Выберите даты.";
-	//		return;
-	//	}
-
-	//	var from = StartDate.Value.Date;
-	//	var to = EndDate.Value.Date.AddDays(1).AddTicks(-1); // конец дня
-
-	//	var records = await _storage.GetConsumptionsForPeriodAsync(from, to);
-	//	var products = await _api.GetProductsAsync();
-	//	var dict = products.ToDictionary(p => p.Id);
-
-	//	var sb = new StringBuilder();
-	//	sb.AppendLine($"Отчёт о питании с {StartDate:dd.MM.yyyy} по {EndDate:dd.MM.yyyy}");
-	//	sb.AppendLine();
-
-	//	var grouped = records.GroupBy(r => r.ConsumedAt.Date);
-
-	//	foreach (var dayGroup in grouped.OrderBy(g => g.Key))
-	//	{
-	//		double dayKcal = 0, dayProtein = 0, dayFat = 0, dayCarb = 0;
-	//		sb.AppendLine($"--- {dayGroup.Key:dd.MM.yyyy} ---");
-	//		foreach (var rec in dayGroup)
-	//		{
-	//			if (!dict.TryGetValue(rec.ProductId, out var prod))
-	//				continue;
-	//			double factor = rec.Quantity / 100.0;
-	//			dayKcal += (prod.Kcal ?? 0) * factor;
-	//			dayProtein += (prod.Protein ?? 0) * factor;
-	//			dayFat += (prod.Fat ?? 0) * factor;
-	//			dayCarb += (prod.Carb ?? 0) * factor;
-	//			sb.AppendLine($"  {prod.DisplayName}: {rec.Quantity:F1} г = {((prod.Kcal ?? 0) * factor):F0} ккал");
-	//		}
-	//		sb.AppendLine($"  Итого за день: {dayKcal:F0} ккал, белки {dayProtein:F1} г, жиры {dayFat:F1} г, углеводы {dayCarb:F1} г");
-	//		sb.AppendLine();
-	//	}
-
-	//	double totalKcal = 0, totalProtein = 0, totalFat = 0, totalCarb = 0;
-	//	foreach (var rec in records)
-	//	{
-	//		if (!dict.TryGetValue(rec.ProductId, out var prod))
-	//			continue;
-	//		double factor = rec.Quantity / 100.0;
-	//		totalKcal += (prod.Kcal ?? 0) * factor;
-	//		totalProtein += (prod.Protein ?? 0) * factor;
-	//		totalFat += (prod.Fat ?? 0) * factor;
-	//		totalCarb += (prod.Carb ?? 0) * factor;
-	//	}
-
-	//	sb.AppendLine($"Общие итоги за период:");
-	//	sb.AppendLine($"  Ккал: {totalKcal:F0}");
-	//	sb.AppendLine($"  Белки: {totalProtein:F1} г");
-	//	sb.AppendLine($"  Жиры: {totalFat:F1} г");
-	//	sb.AppendLine($"  Углеводы: {totalCarb:F1} г");
-	//	sb.AppendLine();
-	//	sb.AppendLine("Рекомендация: ... (здесь можно добавить анализ)");
-
-	//	ReportText = sb.ToString();
-	//}
-
 	[RelayCommand]
 	private async Task CopyReportAsync()
 	{

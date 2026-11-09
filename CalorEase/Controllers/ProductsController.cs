@@ -1,4 +1,5 @@
-﻿using Application.Interfaces.Repositories;
+using Application.Interfaces.Repositories;
+using Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Shared;
 
@@ -20,40 +21,30 @@ public class ProductsController : ControllerBase
 	{
 		var p = await _productRepository.GetByIdAsync(id, ct);
 		if (p == null) return NotFound();
-		var dto = new ProductDto
-		{
-			Id = p.Id,
-			DisplayName = p.DisplayName,
-			NameAliases = p.NameAliases,
-			Kcal = p.Kcal,
-			Protein = p.Protein,
-			Fat = p.Fat,
-			Carb = p.Carb,
-			DefaultUnit = p.DefaultUnit,
-			UnitSize = p.UnitSize,
-			ShelfLifeDays = p.ShelfLifeDays
-		};
-		return Ok(dto);
+		return Ok(ToDto(p));
 	}
 
 	[HttpGet]
 	public async Task<IActionResult> GetProducts(CancellationToken ct)
 	{
 		var products = await _productRepository.GetActiveProductsAsync(ct);
-		var dtos = products.Select(p => new ProductDto
-		{
-			Id = p.Id,
-			DisplayName = p.DisplayName,
-			NameAliases = p.NameAliases,
-			Kcal = p.Kcal,
-			Protein = p.Protein,
-			Fat = p.Fat,
-			Carb = p.Carb,
-			DefaultUnit = p.DefaultUnit,
-			UnitSize = p.UnitSize
-		});
+		var dtos = products.Select(ToDto);
 		return Ok(dtos);
 	}
+
+	private static ProductDto ToDto(ProductEntity p) => new()
+	{
+		Id = p.Id,
+		DisplayName = p.DisplayName,
+		NameAliases = p.NameAliases,
+		Kcal = p.Kcal,
+		Protein = p.Protein,
+		Fat = p.Fat,
+		Carb = p.Carb,
+		DefaultUnit = p.DefaultUnit,
+		UnitSize = p.UnitSize,
+		ShelfLifeDays = p.ShelfLifeDays
+	};
 
 	[HttpPut("{id:guid}")]
 	public async Task<IActionResult> UpdateProduct(Guid id, [FromBody] UpdateProductDto dto, CancellationToken ct)

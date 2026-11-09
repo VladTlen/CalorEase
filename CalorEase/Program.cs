@@ -19,11 +19,12 @@ builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
 // 2. Настройка конфигурации (почта)
-builder.Services.Configure<EmailConfiguration>(builder.Configuration.GetSection("Email"));
-builder.Services.PostConfigure<EmailConfiguration>(config =>
+var gmailAppPassword = Environment.GetEnvironmentVariable("GMAIL_APP_PASSWORD");
+if (!string.IsNullOrWhiteSpace(gmailAppPassword))
 {
-	config.AppPassword = Environment.GetEnvironmentVariable("GMAIL_APP_PASSWORD") ?? config.AppPassword;
-});
+	builder.Configuration["Email:AppPassword"] = gmailAppPassword;
+}
+builder.Services.Configure<EmailConfiguration>(builder.Configuration.GetSection("Email"));
 builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<EmailConfiguration>>().Value);
 
 // 3. DbContext (PostgreSQL)
@@ -49,8 +50,8 @@ builder.Services.AddScoped<IReceiptParser, KonturParser>();
 builder.Services.AddScoped<IReceiptParser, LifeMartParser>();
 builder.Services.AddScoped<IReceiptParserResolver, ReceiptParserResolver>();
 
-// 7. Нормализатор (можно зарегистрировать как scoped/singleton)
-builder.Services.AddScoped<ProductNameNormalizer>();
+// 7. Нормализатор (без состояния — singleton)
+builder.Services.AddSingleton<IProductNameNormalizer, ProductNameNormalizer>();
 
 // 8. Добавление контроллеров
 builder.Services.AddControllers();

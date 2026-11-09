@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.Repositories;
+using Application.Interfaces.Repositories;
 using Microsoft.AspNetCore.Mvc;
 using Shared;
 using Shared.Extensions;
@@ -98,7 +98,7 @@ namespace CalorEase.WebApi.Controllers
 		public async Task<IActionResult> GetReportByDates(DateTime? from = null, DateTime? to = null, CancellationToken ct = default)
 		{
 			// Берём чеки с позициями и продуктами
-			var receipts = await _receiptRepository.ReceiptsAsync();
+			var receipts = await _receiptRepository.ReceiptsAsync(ct);
 
 			// Фильтрация по диапазону дат (если переданы)
 			if (from.HasValue) receipts = receipts.Where(r => r.PurchaseAt.HasValue && r.PurchaseAt.Value.Date >= from.Value.Date).ToList();
@@ -174,7 +174,7 @@ namespace CalorEase.WebApi.Controllers
 							if (product.Fat.HasValue) fat = Math.Round(product.Fat.Value * (totalBase / 100.0), 2);
 							if (product.Carb.HasValue) carb = Math.Round(product.Carb.Value * (totalBase / 100.0), 2);
 
-							return new PurchaseItemReportDto
+							return new PurchaseItemDto
 							{
 								ProductId = product.Id,
 								ProductName = product.DisplayName,
@@ -190,7 +190,7 @@ namespace CalorEase.WebApi.Controllers
 						.OrderBy(p => p.ProductName)
 						.ToList();
 
-					return new ReceiptReportByDateDto
+					return new PurchasesReportDto
 					{
 						Date = g.Key,
 						Items = items
@@ -224,24 +224,5 @@ namespace CalorEase.WebApi.Controllers
 			}
 		}
 
-		// DTOs для ответа
-		public class ReceiptReportByDateDto
-		{
-			public DateTime Date { get; set; }
-			public List<PurchaseItemReportDto> Items { get; set; } = new();
-		}
-
-		public class PurchaseItemReportDto
-		{
-			public Guid ProductId { get; set; }
-			public string ProductName { get; set; } = "";
-			public double Quantity { get; set; }         // отображаемое количество (шт/кг/г)
-			public string QuantityUnit { get; set; } = "";
-			public double AmountInBase { get; set; }    // г или мл
-			public double? Kcal { get; set; }
-			public double? Protein { get; set; }
-			public double? Fat { get; set; }
-			public double? Carb { get; set; }
-		}
 	}
 }

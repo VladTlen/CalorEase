@@ -1,4 +1,6 @@
-﻿using Products.Tests.Models;
+using Application.Interfaces.Repositories;
+using Domain.Entities;
+using Products.Tests.Models;
 using System.Text.Json;
 
 namespace Products.Tests.Helpers;
@@ -36,7 +38,18 @@ public class MatcherReportGenerator
 		var inputNormalized = inputItems.Select(item => normalizer.Normalize(item.RawName)).ToList();
 		var referenceNormalized = referenceItems.Select(item => normalizer.Normalize(item.RawName)).Distinct().OrderBy(x => x).ToList();
 
-		var matcher = new ProductMatcherOld(referenceNormalized, minSimilarity: _threshold);
+		var products = referenceNormalized
+			.Select(name => new ProductEntity
+			{
+				Id = Guid.NewGuid(),
+				DisplayName = name,
+				NameAliases = new List<string> { name }
+			})
+			.ToList();
+		var matcher = new ProductMatcher(
+			new InMemoryProductRepository(products),
+			normalizer,
+			minSimilarity: _threshold);
 
 		using var writer = new StreamWriter(_outputTxtPath);
 		writer.WriteLine("=== Отчёт о матчинге товаров (улучшенная нормализация) ===");
@@ -47,7 +60,7 @@ public class MatcherReportGenerator
 
 		foreach (var raw in inputNormalized)
 		{
-			var matchResult = matcher.MatchAsync(raw);
+			var matchResult = matcher.MatchAsync(raw).GetAwaiter().GetResult();
 			writer.WriteLine($"Исходное (нормализованное): {raw}");
 			if (matchResult.IsMatched)
 			{
@@ -61,5 +74,20 @@ public class MatcherReportGenerator
 		}
 
 		writer.WriteLine("=== Конец отчёта ===");
+	}
+
+	private sealed class InMemoryProductRepository(List<ProductEntity> products) : IProductRepository
+	{
+		public Task<List<ProductEntity>> GetActiveProductsAsync(CancellationToken cancellationToken = default) =>
+			Task.FromResult(products.Where(p => p.IsActive && !p.IsIgnored).ToList());
+
+		public Task<List<ProductEntity>> GetProductsAsync(CancellationToken cancellationToken = default) =>
+			Task.FromResult(products.Where(p => !p.IsIgnored).ToList());
+
+		public Task<ProductEntity?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+			Task.FromResult(products.FirstOrDefault(p => p.Id == id));
+
+		public Task UpdateAsync(ProductEntity entity, CancellationToken ct = default) =>
+			Task.CompletedTask;
 	}
 }

@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.Repositories;
+using Application.Interfaces.Repositories;
 using Domain.Entities;
 using Infrastucture.Data;
 using Microsoft.EntityFrameworkCore;
@@ -13,12 +13,12 @@ public class ReceiptRepository : IReceiptRepository
 		_db = db;
 	}
 
-	public async Task<List<ReceiptEntity>> ReceiptsAsync()
+	public async Task<List<ReceiptEntity>> ReceiptsAsync(CancellationToken ct = default)
 	{
 		return await _db.Receipts
 			.Include(r => r.Items)
 				.ThenInclude(i => i.Product)
-			.ToListAsync();
+			.ToListAsync(ct);
 	}
 
 	public async Task<List<ReceiptItemEntity>> GetAllItemsAsync(CancellationToken ct)

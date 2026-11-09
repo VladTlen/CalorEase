@@ -1,10 +1,10 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 
 namespace Application.Interfaces.Repositories;
 
 public interface IReceiptRepository
 {
-	Task<List<ReceiptEntity>> ReceiptsAsync();
+	Task<List<ReceiptEntity>> ReceiptsAsync(CancellationToken ct = default);
 	Task<List<ReceiptItemEntity>> GetAllItemsAsync(CancellationToken ct);
 	Task<List<ReceiptEntity>> GetReceiptsByProductIdAsync(Guid productId, CancellationToken ct = default);
 }

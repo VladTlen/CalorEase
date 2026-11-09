@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.Repositories;
+using Application.Interfaces.Repositories;
 using Application.Interfaces.Services;
 using Domain.Entities;
 using Domain.Enums;
@@ -94,8 +94,8 @@ public class ReceiptProcessingService(
 				{
 					await EnrichReceiptAsync(receipt, ct);
 
-					var hasChanges = receipt.Items.Any(i => i.ProductId.HasValue);
-					if (hasChanges)
+					var allMatched = receipt.Items.All(i => i.ProductId.HasValue);
+					if (allMatched)
 					{
 						receipt.Status = ProcessingStatus.Matched;
 						updated++;
@@ -107,10 +107,10 @@ public class ReceiptProcessingService(
 				{
 					logger.LogError(ex, $"❌ Ошибка при повторном матчинге чека {receipt.Id}");
 				}
-
-				await messageRepository.UpdateReceiptsAsync(receiptsToRematch, ct);
-				logger.LogInformation($"✅ Повторный матчинг завершён: обработано {processed} чеков, обновлено {updated}");
 			}
+
+			await messageRepository.UpdateReceiptsAsync(receiptsToRematch, ct);
+			logger.LogInformation($"✅ Повторный матчинг завершён: обработано {processed} чеков, обновлено {updated}");
 		}
 		catch(Exception ex)
 		{

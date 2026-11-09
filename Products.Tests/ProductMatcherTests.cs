@@ -1,4 +1,7 @@
-﻿using Products.Tests.Models;
+using Application.Interfaces.Repositories;
+using Domain.Entities;
+using Products;
+using Products.Tests.Models;
 using System.Text.Json;
 
 namespace Products.Tests;
@@ -6,7 +9,7 @@ namespace Products.Tests;
 public class ProductMatcherTests
 {
 	[Fact]
-	public void ValidateMatchBetweenExpectedAndReference()
+	public async Task ValidateMatchBetweenExpectedAndReference()
 	{
 		var fixturesPath = Path.Combine(AppContext.BaseDirectory, "Fixtures");
 
@@ -27,8 +30,19 @@ public class ProductMatcherTests
 		var normalizer = new ProductNameNormalizer();
 		var referenceNormalized = referenceNames.Select(n => normalizer.Normalize(n)).Distinct().OrderBy(x => x).ToList();
 
-		// 3. Матчер с порогом 70%
-		var matcher = new ProductMatcherOld(referenceNormalized, minSimilarity: 70);
+		// 3. Настоящий матчер с фейковым репозиторием и порогом 70%
+		var products = referenceNormalized
+			.Select(name => new ProductEntity
+			{
+				Id = Guid.NewGuid(),
+				DisplayName = name,
+				NameAliases = new List<string> { name }
+			})
+			.ToList();
+		var matcher = new ProductMatcher(
+			new InMemoryProductRepository(products),
+			normalizer,
+			minSimilarity: 70);
 
 		// 4. Проверяем каждый expected
 		var errors = new List<string>();
@@ -36,7 +50,7 @@ public class ProductMatcherTests
 
 		foreach (var expected in expectedNormalized)
 		{
-			var result = matcher.MatchAsync(expected);
+			var result = await matcher.MatchAsync(expected);
 			if (result.IsMatched && result.BestMatch != null)
 			{
 				matchedReference.Add(result.BestMatch);
@@ -63,5 +77,20 @@ public class ProductMatcherTests
 		// 7. Выводим статистику
 		Console.WriteLine($"\n✅ Все {expectedNormalized.Count} ожидаемых названий успешно сопоставлены с референсом.");
 		Console.WriteLine($"Использовано референсных записей: {matchedReference.Count} из {referenceNormalized.Count}.");
+	}
+
+	private sealed class InMemoryProductRepository(List<ProductEntity> products) : IProductRepository
+	{
+		public Task<List<ProductEntity>> GetActiveProductsAsync(CancellationToken cancellationToken = default) =>
+			Task.FromResult(products.Where(p => p.IsActive && !p.IsIgnored).ToList());
+
+		public Task<List<ProductEntity>> GetProductsAsync(CancellationToken cancellationToken = default) =>
+			Task.FromResult(products.Where(p => !p.IsIgnored).ToList());
+
+		public Task<ProductEntity?> GetByIdAsync(Guid id, CancellationToken ct = default) =>
+			Task.FromResult(products.FirstOrDefault(p => p.Id == id));
+
+		public Task UpdateAsync(ProductEntity entity, CancellationToken ct = default) =>
+			Task.CompletedTask;
 	}
 }
