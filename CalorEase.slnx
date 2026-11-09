@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="Application/Application.csproj" Id="4ecf9441-3512-4f4c-9049-ff5fc5e41e3a" />
+  <Project Path="CalorEase.TelegramBot/CalorEase.TelegramBot.csproj" />
   <Project Path="CalorEase.Desktop/CalorEase.Desktop.csproj" Id="770a11f5-289f-4d25-89ca-07abb20f700e" />
   <Project Path="CalorEase/CalorEase.WebApi.csproj" />
   <Project Path="Domain/Domain.csproj" Id="2f59d722-0f8a-4c5b-bde5-64595d8e11b3" />

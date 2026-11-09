@@ -6,5 +6,6 @@ public interface IReceiptRepository
 {
 	Task<List<ReceiptEntity>> ReceiptsAsync(CancellationToken ct = default);
 	Task<List<ReceiptItemEntity>> GetAllItemsAsync(CancellationToken ct);
+	Task<List<ReceiptItemEntity>> GetItemsForPeriodAsync(DateOnly from, DateOnly to, CancellationToken ct = default);
 	Task<List<ReceiptEntity>> GetReceiptsByProductIdAsync(Guid productId, CancellationToken ct = default);
 }
