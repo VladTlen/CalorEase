@@ -1,0 +1,847 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="format-detection" content="date=no" />
+    <meta name="format-detection" content="address=no" />
+    <meta name="format-detection" content="email=no" />
+    <title>Электронный чек</title>
+    <style type="text/css">
+        /* Основные стили с максимальной совместимостью */
+        html {
+            background-color: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        body {
+            margin: 0 !important;
+            padding: 0 !important;
+            min-width: 100% !important;
+            background-color: #ffffff !important;
+            font-family: Arial, Helvetica, sans-serif !important;
+            -webkit-text-size-adjust: 100% !important;
+            -ms-text-size-adjust: 100% !important;
+        }
+        /* Дополнительная защита для проблемных клиентов */
+        table[width="100%"] { background-color: #ffffff !important; }
+
+        /* Сброс стилей для таблиц */
+        table {
+            border-spacing: 0 !important;
+            border-collapse: collapse !important;
+            font-family: Arial, Helvetica, sans-serif !important;
+            mso-table-lspace: 0pt !important;
+            mso-table-rspace: 0pt !important;
+        }
+        td {
+            padding: 0 !important;
+            border-collapse: collapse !important;
+            mso-line-height-rule: exactly !important;
+        }
+        tr { padding: 0 !important; }
+        img {
+            border: 0 !important;
+            outline: none !important;
+            text-decoration: none !important;
+            -ms-interpolation-mode: bicubic !important;
+        }
+
+        /* Wrapper с фиксированными размерами */
+        .wrapper {
+            width: 420px !important;
+            max-width: 420px !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+        }
+
+        /* Flocktory секция */
+        .flocktory {
+            width: 100% !important;
+            padding-top: 5px !important;
+            text-align: center !important;
+        }
+        .flocktory-baner {
+            width: 420px !important;
+            height: 95px !important;
+            display: block !important;
+        }
+
+        /* Баннер контейнер с fallback для теней */
+        .banner-container {
+            margin-bottom: 10px !important;
+            overflow: hidden !important;
+            display: block !important;
+            line-height: 0 !important;
+            /* Fallback для теней - используем border */
+            border: 1px solid #e0e0e0 !important;
+            border-radius: 8px !important;
+            background-color: #ffffff !important;
+        }
+        /* Тени только для поддерживающих клиентов */
+        @media screen and (-webkit-min-device-pixel-ratio: 0) {
+            .banner-container {
+                box-shadow: 0 7px 4px 2px rgba(0, 0, 0, 0.04) !important;
+                border: none !important;
+            }
+        }
+        .banner-container a {
+            display: block !important;
+            line-height: 0 !important;
+            text-decoration: none !important;
+        }
+        .banner-container a img {
+            display: block !important;
+            width: 100% !important;
+            height: auto !important;
+        }
+
+        /* Заголовок */
+        .header {
+            width: 100% !important;
+            text-align: center !important;
+            background-color: #000000 !important;
+        }
+
+        /* Тело чека */
+        .receipt-body {
+            width: 100% !important;
+            padding-bottom: 25px !important;
+            text-align: center !important;
+        }
+
+        /* НОВОЕ: контейнер чека со скруглением как у баннера */
+        .receipt-container {
+            margin-bottom: 25px !important;
+            overflow: hidden !important;
+            display: block !important;
+            line-height: 0 !important;
+            background-color: #ffffff !important;
+            border: 1px solid #e0e0e0 !important; /* fallback */
+            border-radius: 8px !important;        /* такое же, как у баннера */
+        }
+        /* Тени для чека только для поддерживающих клиентов */
+        @media screen and (-webkit-min-device-pixel-ratio: 0) {
+            .receipt-container {
+                box-shadow: 0 7px 4px 2px rgba(0,0,0,0.04) !important;
+                border: none !important;
+            }
+        }
+
+        /* Сама таблица чека без скругления (оно на контейнере) */
+        .receipt {
+            background-color: #ffffff !important;
+            border: none !important;
+            border-radius: 0 !important;
+        }
+
+        /* Пиксель для трекинга */
+        .pixel { display: none !important; }
+
+        /* Стили для текста с fallback */
+        .text-content { color: #282828 !important; font-size: 13px !important; line-height: normal !important; font-family: Arial, Helvetica, sans-serif !important; }
+        .text-large   { color: #1e1e22 !important; font-size: 21px !important; line-height: 27px !important; font-family: Arial, Helvetica, sans-serif !important; }
+        .text-medium  { color: #4a4a4a !important; font-size: 15px !important; line-height: 21px !important; font-family: Arial, Helvetica, sans-serif !important; }
+        .text-small   { color: #4a4a4a !important; font-size: 13px !important; line-height: 21px !important; font-family: Arial, Helvetica, sans-serif !important; }
+        .text-footer  { color: #1e1e22 !important; font-size: 15px !important; line-height: 19px !important; font-family: Arial, Helvetica, sans-serif !important; }
+
+        /* Выравнивания */
+        .center { text-align: center !important; }
+        .left   { text-align: left !important; }
+        .right  { text-align: right !important; }
+
+        /* Разделители и QR */
+        .divider { width: 380px !important; height: 6px !important; display: block !important; }
+        .qr-code { width: 162px !important; height: 162px !important; display: block !important; }
+    </style>
+
+    <!-- Стили для Outlook и проблемных клиентов -->
+    <!--[if (gte mso 9)|(IE)]>
+    <style type="text/css">
+        html {background-color: #ffffff !important;}
+        body {background-color: #ffffff !important;}
+        table {border-collapse: collapse !important; background-color: #ffffff !important;}
+        .wrapper {width: 420px !important; max-width: 420px !important;}
+        .flocktory-baner {width: 420px !important; height: 95px !important;}
+        .banner-container {border: 1px solid #e0e0e0 !important; background-color: #ffffff !important;}
+        /* НОВОЕ: фолбэк для контейнера чека */
+        .receipt-container {border: 1px solid #e0e0e0 !important; background-color: #ffffff !important;}
+        .receipt {background-color: #ffffff !important;}
+        .receipt td {background-color: #ffffff !important;}
+        .banner-container td {background-color: #ffffff !important;}
+        .divider {width: 380px !important; height: 6px !important;}
+        .qr-code {width: 162px !important; height: 162px !important;}
+    </style>
+    <![endif]-->
+
+    <!-- Стили для Gmail -->
+    <!--[if gte mso 15]>
+    <style type="text/css">
+        html {background-color: #ffffff !important;}
+        body {background-color: #ffffff !important;}
+        table {border-collapse: collapse !important; background-color: #ffffff !important;}
+        .wrapper {width: 420px !important; max-width: 420px !important;}
+    </style>
+    <![endif]-->
+
+    <!-- Дополнительные стили для проблемных клиентов -->
+    <style type="text/css">
+        /* Принудительный фон только для основных контейнеров */
+        html, body, table[width="100%"], td[style*="background-color: #ffffff"] { background-color: #ffffff !important; }
+
+        /* Белые блоки - принудительно белые */
+        .header { background-color: #000000 !important; }
+        .receipt, .receipt * { background-color: #ffffff !important; }
+        .banner-container, .banner-container * { background-color: #ffffff !important; }
+
+        /* Дополнительная защита для белых блоков */
+        table.receipt, table.receipt td, table.receipt tr { background-color: #ffffff !important; }
+        .banner-container, .banner-container td, .banner-container tr { background-color: #ffffff !important; }
+
+        /* Для мобильных клиентов */
+        @media only screen and (max-width: 600px) {
+            html, body { background-color: #ffffff !important; }
+            .wrapper {width: 100% !important; max-width: 100% !important;}
+            .flocktory-baner {width: 100% !important; height: auto !important;}
+            .divider {width: 100% !important; max-width: 380px !important;}
+            .receipt, .banner-container, .receipt-container { background-color: #ffffff !important; }
+        }
+    </style>
+</head>
+
+<body class="body" style="background-color: #ffffff !important; margin: 0 !important; padding: 0 !important;">
+    <!-- Обертка с принудительным фоном -->
+    <div style="background-color: #ffffff !important; width: 100% !important; min-height: 100vh !important; margin: 0 !important; padding: 0 !important;">
+    <!--[if !mso]><!-->
+    <div style="display: none; max-height: 0px; overflow: hidden;"> У вас (1) подарок </div>
+    <div style="display: none; max-height: 0px; overflow: hidden;"> &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; &#847; &zwnj; &nbsp; &#8199; &shy; </div>
+    <!--<![endif]-->
+    <table width="100%" style="width:100% !important; background-color: #ffffff !important;" align="center" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff">
+        <tr>
+            <td style="background-color: #ffffff !important;" bgcolor="#ffffff">
+                <table class="header" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td>
+                            <div class="wrapper">
+                                <table align="right" cellpadding="0" cellspacing="0" border="0">
+                                    <tr>
+                                        <td>
+                                            <img width="204" height="40" src="https://ofd.beeline.ru/static/logo_email_line.png" alt="Логотип билайн бизнес" style="display: block !important; border: 0 !important;" />
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+
+                <table class="flocktory" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td>
+                            <div class="wrapper">
+                                <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                                    <tr>
+                                        <td>
+                                            <div class="banner-container" style="background-color: #ffffff !important;margin-top:10px;" bgcolor="#ffffff">
+                                                <a target="blank" href="https://ofd.beeline.ru/floctorymail2activate20250908" style="text-decoration: none !important;">
+                                                    <img class="flocktory-baner" src="https://ofd.beeline.ru/static/gift/activate[phone removed].png" alt="Баннер Ваш подарок за проведенную оплату не активен" title="Ваш подарок за проведенную оплату не активен" style="display: block !important; border: 0 !important;" />
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td>
+                                            <div class="banner-container" style="background-color: #ffffff !important;" bgcolor="#ffffff">
+                                                <a target="blank" href="https://ofd.beeline.ru/floctorymail2select20250908" style="text-decoration: none !important;">
+                                                    <img class="flocktory-baner" src="https://ofd.beeline.ru/static/gift/select[phone removed].png" alt="Баннер  Вам доступен 1 подарок за покупку" title="Вам доступен 1 подарок за покупку" style="display: block !important; border: 0 !important;" />
+                                                </a>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+
+                <table class="receipt-body" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td>
+                            <div class="wrapper">
+
+                                <!-- НОВОЕ: контейнер со скруглением вокруг чека -->
+                                <div class="receipt-container" style="background-color:#ffffff !important;" bgcolor="#ffffff">
+
+                                    <table class="receipt" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #ffffff !important;" bgcolor="#ffffff">
+                                        <tr>
+                                            <td width="20" style="background-color: #ffffff !important;" bgcolor="#ffffff"> </td>
+                                            <td style="background-color: #ffffff !important;" bgcolor="#ffffff">
+                                                <table width="100%" style="width: 100%;" align="center" cellpadding="0" cellspacing="0" border="0">
+                                                    <tr><td height="28"> </td></tr>
+                                                    <tr>
+                                                        <td align="center" style="color: #282828 !important; font-size: 13px !important; line-height: normal !important; font-family: Arial, Helvetica, sans-serif !important;">
+                                                            <p style="padding:0 !important; margin: 0 !important; color: #282828 !important; font-size: 13px !important; line-height: normal !important; font-family: Arial, Helvetica, sans-serif !important;"> ООО "Агроторг" </p>
+                                                            <p style="padding:0 !important; margin: 0 !important; color: #282828 !important; font-size: 13px !important; line-height: normal !important; font-family: Arial, Helvetica, sans-serif !important;"> 620027, Свердловская область, г.о. город Екатеринбург, г Екатеринбург, наб Олимпийская, д. 9/1, помещ. 4 </p>
+                                                        </td>
+                                                    </tr>
+                                                    <tr><td height="13"> </td></tr>
+                                                    <tr>
+                                                        <td height="20" valign="center" style="text-align: center !important;">
+                                                            <img src="https://ofd.beeline.ru/static/line_circle.png" width="380" height="6" alt="Визуальный разделитель" style="display: block !important; margin: 0 auto !important;" />
+                                                        </td>
+                                                    </tr>
+                                                    <tr><td height="7"> </td></tr>
+
+                                                    <tr>
+                                                        <td>
+                                                            <table width="100%" bgcolor="#ffffff" cellpadding="0" cellspacing="0" border="0" style="color: #4a4a4a !important; font-size: 15px !important; width: 100% !important; font-family: Arial, Helvetica, sans-serif !important;">
+                                                                <tr>
+                                                                    <td align="left" style="width: 50% !important;">
+                                                                        <span style="line-height: 21px !important; color: #4a4a4a !important; font-size: 15px !important; font-family: Arial, Helvetica, sans-serif !important;"> ИНН: [phone removed]   </span>
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td align="left">
+                                                                        <span style="line-height: 21px !important; color: #4a4a4a !important; font-size: 15px !important; font-family: Arial, Helvetica, sans-serif !important;"> Смена № 2 </span>
+                                                                    </td>
+                                                                    <td align="right">
+                                                                        <span style="line-height: 21px !important; color: #4a4a4a !important; font-size: 15px !important; font-family: Arial, Helvetica, sans-serif !important;"> № авт.: 0459780012173580 </span>
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td width="50%" align="left">
+                                                                        <span style="line-height: 21px !important; color: #4a4a4a !important; font-size: 15px !important; font-family: Arial, Helvetica, sans-serif !important;"> Чек № 172 </span>
+                                                                    </td>
+                                                                    <td width="50%" align="right">
+                                                                        <span style="line-height: 21px !important; color: #4a4a4a !important; font-size: 15px !important; font-family: Arial, Helvetica, sans-serif !important;"> СНО: ОСН </span>
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td align="left">
+                                                                        <span style="line-height: 21px !important; color: #4a4a4a !important; font-size: 15px !important; font-family: Arial, Helvetica, sans-serif !important;"> </span>
+                                                                    </td>
+                                                                    <td align="right">
+                                                                        <span style="line-height: 21px !important; color: #4a4a4a !important; font-size: 15px !important; font-family: Arial, Helvetica, sans-serif !important;">  </span>
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td style="vertical-align: baseline !important;" align="left">
+                                                                        <span style="line-height: 21px !important; color: #4a4a4a !important; font-size: 15px !important; font-family: Arial, Helvetica, sans-serif !important;">  </span>
+                                                                    </td>
+                                                                    <td align="right">
+                                                                        <span style="line-height: 21px !important; color: #4a4a4a !important; font-size: 15px !important; font-family: Arial, Helvetica, sans-serif !important;">  </span>
+                                                                    </td>
+                                                                </tr>
+                                                            </table>
+                                                        </td>
+                                                    </tr>
+
+                                                    <tr><td height="15"> </td></tr>
+                                                    <tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Дата | Время
+									  </td>
+									  <td width="150" align="right">
+										21.09.2025 | 20:40
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Место расчетов
+									  </td>
+									  <td width="150" align="right">
+										Универсам  31GQ 20009-Пятерочка
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+
+                                                    <tr>
+                                                        <td height="20" valign="center" style="text-align: center !important;">
+                                                            <img src="https://ofd.beeline.ru/static/line_circle.png" width="380" height="6" alt="Визуальный разделитель" style="display: block !important; margin: 0 auto !important;" />
+                                                        </td>
+                                                    </tr>
+                                                    <tr><td height="13"> </td></tr>
+
+                                                    <tr>
+                                                        <td valign="center" style="text-align: center !important;">
+                                                            <center style="color: #1e1e22 !important; font-size: 21px !important; line-height: 27px !important; font-family: Arial, Helvetica, sans-serif !important;">
+                                                                КАССОВЫЙ ЧЕК <br /> приход
+                                                            </center>
+                                                        </td>
+                                                    </tr>
+
+                                                    <tr><td height="31"> </td></tr>
+
+                                                    <tr><td> <tr>     <td>         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="color: #4a4a4a; font-size: 15px; width: 100%; line-height: 19px;">             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">                         <tr>                             <td width="44">                                 <span style="line-height: 21px; color: #000000; font-weight: bold;">                                     1                                 </span>                             </td>                             <td>                                 <span style="line-height: 21px; color: #000000; font-weight: bold;">                                     МИРАТ.Фарш ДОМАШНИЙ св-гов.400г                                 </span>                             </td>                         </tr>                         <tr>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <span style="line-height: 21px; color: #000000;">                                              </span>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">                         <tr>                             <td width="136" align="left">                                 Цена*Кол                             </td>                             <td width="150" align="left">                                 235.39                             </td>                             <td align="right">                                 1 шт.                             </td>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">                         <tr>                             <td width="136" align="left">                                 Сумма                             </td>                             <td align="right">                                 235.39                             </td>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="4">                 </td>             </tr>             <tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										НДС 10%
+									  </td>
+									  <td width="150" align="right">
+										 
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Способ расчёта
+									  </td>
+									  <td width="150" align="right">
+										Полный расчет
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Предмет расчёта
+									  </td>
+									  <td width="150" align="right">
+										Товар
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+         </table>     </td> </tr> <tr>     <td height="20">     </td> </tr>
+<tr>     <td>         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="color: #4a4a4a; font-size: 15px; width: 100%; line-height: 19px;">             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">                         <tr>                             <td width="44">                                 <span style="line-height: 21px; color: #000000; font-weight: bold;">                                     2                                 </span>                             </td>                             <td>                                 <span style="line-height: 21px; color: #000000; font-weight: bold;">                                     Лук репчатый 1кг                                 </span>                             </td>                         </tr>                         <tr>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <span style="line-height: 21px; color: #000000;">                                              </span>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">                         <tr>                             <td width="136" align="left">                                 Цена*Кол                             </td>                             <td width="150" align="left">                                 39.99                             </td>                             <td align="right">                                 0.276 кг                             </td>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">                         <tr>                             <td width="136" align="left">                                 Сумма                             </td>                             <td align="right">                                 11.04                             </td>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="4">                 </td>             </tr>             <tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										НДС 10%
+									  </td>
+									  <td width="150" align="right">
+										 
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Способ расчёта
+									  </td>
+									  <td width="150" align="right">
+										Полный расчет
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Предмет расчёта
+									  </td>
+									  <td width="150" align="right">
+										Товар
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+         </table>     </td> </tr> <tr>     <td height="20">     </td> </tr>
+<tr>     <td>         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="color: #4a4a4a; font-size: 15px; width: 100%; line-height: 19px;">             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">                         <tr>                             <td width="44">                                 <span style="line-height: 21px; color: #000000; font-weight: bold;">                                     3                                 </span>                             </td>                             <td>                                 <span style="line-height: 21px; color: #000000; font-weight: bold;">                                     РЕСТ.Приправа ЧЕС.ПЕРЕЦ 15г                                 </span>                             </td>                         </tr>                         <tr>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <span style="line-height: 21px; color: #000000;">                                              </span>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">                         <tr>                             <td width="136" align="left">                                 Цена*Кол                             </td>                             <td width="150" align="left">                                 29.99                             </td>                             <td align="right">                                 1 шт.                             </td>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">                         <tr>                             <td width="136" align="left">                                 Сумма                             </td>                             <td align="right">                                 29.99                             </td>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="4">                 </td>             </tr>             <tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										НДС 20%
+									  </td>
+									  <td width="150" align="right">
+										 
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Способ расчёта
+									  </td>
+									  <td width="150" align="right">
+										Полный расчет
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Предмет расчёта
+									  </td>
+									  <td width="150" align="right">
+										Товар
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+         </table>     </td> </tr> <tr>     <td height="20">     </td> </tr>
+<tr>     <td>         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="color: #4a4a4a; font-size: 15px; width: 100%; line-height: 19px;">             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">                         <tr>                             <td width="44">                                 <span style="line-height: 21px; color: #000000; font-weight: bold;">                                     4                                 </span>                             </td>                             <td>                                 <span style="line-height: 21px; color: #000000; font-weight: bold;">                                     Пакет ПЯТЕРОЧКА 65х40см                                 </span>                             </td>                         </tr>                         <tr>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <span style="line-height: 21px; color: #000000;">                                              </span>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">                         <tr>                             <td width="136" align="left">                                 Цена*Кол                             </td>                             <td width="150" align="left">                                 9.99                             </td>                             <td align="right">                                 1 шт.                             </td>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">                         <tr>                             <td width="136" align="left">                                 Сумма                             </td>                             <td align="right">                                 9.99                             </td>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="4">                 </td>             </tr>             <tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										НДС 20%
+									  </td>
+									  <td width="150" align="right">
+										 
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Способ расчёта
+									  </td>
+									  <td width="150" align="right">
+										Полный расчет
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Предмет расчёта
+									  </td>
+									  <td width="150" align="right">
+										Товар
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+         </table>     </td> </tr> <tr>     <td height="20">     </td> </tr>
+<tr>     <td>         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="color: #4a4a4a; font-size: 15px; width: 100%; line-height: 19px;">             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%;">                         <tr>                             <td width="44">                                 <span style="line-height: 21px; color: #000000; font-weight: bold;">                                     5                                 </span>                             </td>                             <td>                                 <span style="line-height: 21px; color: #000000; font-weight: bold;">                                     DIROL Жев.рез.АРБУЗ.СВЕЖ.13,6г                                 </span>                             </td>                         </tr>                         <tr>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <span style="line-height: 21px; color: #000000;">                                              </span>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">                         <tr>                             <td width="136" align="left">                                 Цена*Кол                             </td>                             <td width="150" align="left">                                 34.99                             </td>                             <td align="right">                                 1 шт.                             </td>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="14">                 </td>             </tr>             <tr>                 <td>                     <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">                         <tr>                             <td width="136" align="left">                                 Сумма                             </td>                             <td align="right">                                 34.99                             </td>                         </tr>                     </table>                 </td>             </tr>             <tr>                 <td height="4">                 </td>             </tr>             <tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										НДС 20%
+									  </td>
+									  <td width="150" align="right">
+										 
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Способ расчёта
+									  </td>
+									  <td width="150" align="right">
+										Полный расчет
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+<tr>
+								<td height="7"></td>
+							  </tr>
+							  <tr>
+								<td>
+								  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; font-size: 15px; line-height: 19px; color: #4a4a4a;">
+									<tr>
+									  <td width="136" align="left">
+										Предмет расчёта
+									  </td>
+									  <td width="150" align="right">
+										Товар
+									  </td>
+									</tr>
+									<tr>
+									  <td height="5" colspan="2"></td>
+									</tr>
+								  </table>
+								</td>
+							  </tr>
+							  
+         </table>     </td> </tr> <tr>     <td height="20">     </td> </tr>
+ </td></tr>
+
+                                                    <tr>
+                                                        <td>
+                                                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100% !important; color: #1e1e22 !important; font-family: Arial, Helvetica, sans-serif !important;">
+                                                                <tr>
+                                                                    <td width="120" align="left">
+                                                                        <span style="font-size: 21px !important; line-height: 21px !important; color: #1e1e22 !important; font-family: Arial, Helvetica, sans-serif !important;"> Итог: </span>
+                                                                    </td>
+                                                                    <td align="right">
+                                                                        <span style="font-size: 21px !important; line-height: 21px !important; color: #1e1e22 !important; font-family: Arial, Helvetica, sans-serif !important;"> 321.40 </span>
+                                                                    </td>
+                                                                </tr>
+                                                                <tr><td height="6"> </td></tr>
+                                                                <tr>
+                                                                    <td width="120" align="left">
+                                                                        <span style="font-size: 13px !important; line-height: 21px !important; color: #1e1e22 !important; font-family: Arial, Helvetica, sans-serif !important;"> Наличные </span>
+                                                                    </td>
+                                                                    <td align="right">
+                                                                        <span style="font-size: 13px !important; line-height: 21px !important; color: #1e1e22 !important; font-family: Arial, Helvetica, sans-serif !important;"> 0.00 </span>
+                                                                    </td>
+                                                                </tr>
+                                                                <tr><td height="1"> </td></tr>
+                                                                <tr>
+                                                                    <td width="120" align="left">
+                                                                        <span style="font-size: 13px !important; line-height: 21px !important; color: #1e1e22 !important; font-family: Arial, Helvetica, sans-serif !important;"> Безналичные </span>
+                                                                    </td>
+                                                                    <td align="right">
+                                                                        <span style="font-size: 13px !important; line-height: 21px !important; color: #1e1e22 !important; font-family: Arial, Helvetica, sans-serif !important;"> 321.40 </span>
+                                                                    </td>
+                                                                </tr>
+                                                            </table>
+                                                        </td>
+                                                    </tr>
+
+                                                    
+                                                    <tr><td height="2"> </td></tr>
+
+                                                    <tr>
+                                                        <td height="20" valign="center" style="text-align: center !important;">
+                                                            <img src="https://ofd.beeline.ru/static/line_circle.png" width="380" height="6" alt="Визуальный разделитель" style="display: block !important; margin: 0 auto !important;" />
+                                                        </td>
+                                                    </tr>
+                                                    <tr><td height="17"> </td></tr>
+
+                                                    <tr>
+                                                        <td>
+                                                            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100% !important; font-size: 17px !important; line-height: 19px !important; color: #4a4a4a !important; font-family: Arial, Helvetica, sans-serif !important;"> <tr>
+	<td width="50%" align="left">НДС 10%</td>
+	<td width="50%" align="right">22.40</td>
+</tr>
+<tr>
+	<td height="9"></td>
+</tr>
+<tr>
+	<td width="50%" align="left">НДС 20%</td>
+	<td width="50%" align="right">12.50</td>
+</tr>
+<tr>
+	<td height="9"></td>
+</tr>
+ </table>
+                                                        </td>
+                                                    </tr>
+
+                                                    <tr><td height="17"> </td></tr>
+                                                    <tr><td height="20"> </td></tr>
+
+                                                    <tr>
+                                                        <td>
+                                                            <center>
+                                                                <table cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto !important;">
+                                                                    <tr>
+                                                                        <td width="162" height="162" style="text-align: center !important;">
+                                                                            <img src="cid:7" height="162" width="162">
+                                                                        </td>
+                                                                    </tr>
+                                                                </table>
+                                                            </center>
+                                                        </td>
+                                                    </tr>
+
+                                                    <tr><td height="20"> </td></tr>
+
+                                                    <tr>
+                                                    <td align="center">
+													  <p style="color: #1e1e22; font-size: 15px; line-height: 19px; padding: 0; margin: 0 auto;">
+														ФД: 367 <br /> 
+														ФН: 7384440800582259 <br /> 
+														Версия ФФД: 1.2 <br /> 
+														РН ККТ: 0006577020025059     <br />
+														ФПД: [phone removed] <br> 
+														Сайт ОФД: ofd.beeline.ru <br> 
+														Сайт ФНС: www.nalog.gov.ru <br /> 
+														Код формы ФД: 3 <br />
+														<br /> Телефон или эл. адрес покупателя: [email removed] <br /> 
+														  <br /> 
+														Эл. адрес отправителя: [email removed] <br /> 
+														 <br /> 
+														 <br />
+													  </p>
+													</td>
+                                                    </tr>
+
+                                                    <tr><td height="25"> </td></tr>
+                                                </table>
+                                            </td>
+                                            <td width="20" style="background-color: #ffffff !important;" bgcolor="#ffffff"> </td>
+                                        </tr>
+                                    </table>
+
+                                </div>
+                                <!-- /НОВЫЙ контейнер -->
+
+                            </div>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <img class="pixel" src="https://ofd.beeline.ru/static/x[phone removed]  7384440800582259367/pixel.png" alt="pixel" style="display: none !important; width: 1px !important; height: 1px !important; border: 0 !important;" />
+    </div>
+</body>
+</html>

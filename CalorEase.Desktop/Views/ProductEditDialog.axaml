@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CalorEase.Desktop.Views.ProductEditDialog"
+        Title="Редактировать продукт"
+        Width="420" Height="420"
+        WindowStartupLocation="CenterOwner">
+	<ScrollViewer>
+		<StackPanel Margin="12" Spacing="8">
+			<TextBlock Text="Kcal" />
+			<TextBox Name="KcalBox" />
+			<TextBlock Text="Protein (г)" />
+			<TextBox Name="ProteinBox" />
+			<TextBlock Text="Fat (г)" />
+			<TextBox Name="FatBox" />
+			<TextBlock Text="Carb (г)" />
+			<TextBox Name="CarbBox" />
+			<TextBlock Text="Shelf life (days)" />
+			<TextBox Name="ShelfBox" />
+			<TextBlock Text="Default unit" />
+			<ComboBox Name="UnitBox" />
+			<TextBlock Text="Unit size" />
+			<TextBox Name="UnitSizeBox" />
+			<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+				<Button Name="CancelButton" Content="Отмена" />
+				<Button Name="SaveButton" Content="Сохранить" />
+			</StackPanel>
+		</StackPanel>
+	</ScrollViewer>
+</Window>

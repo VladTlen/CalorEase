@@ -1,0 +1,59 @@
+{
+  "purchaseDateTime": "2025-04-05T17:14:00+05:00",
+  "items": [
+    {
+      "rawName": "\u0414. Jame\u0027s burger",
+      "price": "525.00",
+      "quantity": "1",
+      "totalPrice": "525.00"
+    },
+    {
+      "rawName": "\u0431\u0435\u043B\u0430\u044F",
+      "price": "0.00",
+      "quantity": "2",
+      "totalPrice": "0.00"
+    },
+    {
+      "rawName": "\u0414. Shrimp burger",
+      "price": "620.00",
+      "quantity": "2",
+      "totalPrice": "1240.00"
+    },
+    {
+      "rawName": "\u0441\u043E\u0443\u0441 \u0439\u043E\u0433\u0443\u0440\u0442\u043E\u0432\u044B\u0439 \u043A Shrimp burger",
+      "price": "0.00",
+      "quantity": "1",
+      "totalPrice": "0.00"
+    },
+    {
+      "rawName": "\u0447\u0435\u0440\u043D\u0430\u044F",
+      "price": "0.00",
+      "quantity": "2",
+      "totalPrice": "0.00"
+    },
+    {
+      "rawName": "\u0441\u043E\u0443\u0441 \u0440\u0430\u043D\u0447 \u043A Shrimp burger",
+      "price": "0.00",
+      "quantity": "1",
+      "totalPrice": "0.00"
+    },
+    {
+      "rawName": "\u0414. Shrimp burger vol.2",
+      "price": "635.00",
+      "quantity": "1",
+      "totalPrice": "635.00"
+    },
+    {
+      "rawName": "\u0414. \u041A\u0440\u0435\u0432\u0435\u0442\u043A\u0438 \u0433\u0440\u0438\u043B\u044C \u0432 \u043A\u0430\u0440\u0440\u0438 \u0433\u043B\u0430\u0437\u0443\u0440\u0438",
+      "price": "595.00",
+      "quantity": "1",
+      "totalPrice": "595.00"
+    },
+    {
+      "rawName": "!\u0414\u043E\u0441\u0442\u0430\u0432\u043A\u0430 \u043F\u043B\u0430\u0442\u043D\u0430\u044F 129 \u0440\u0443\u0431\u043B\u0435\u0439",
+      "price": "129.00",
+      "quantity": "1",
+      "totalPrice": "129.00"
+    }
+  ]
+}

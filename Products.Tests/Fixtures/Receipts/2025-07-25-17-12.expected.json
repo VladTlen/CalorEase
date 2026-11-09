@@ -1,0 +1,23 @@
+{
+  "purchaseDateTime": "2025-07-25T17:12:00",
+  "items": [
+    {
+      "rawName": "[\u041C\u002B] \u0418\u0420\u0411\u0418\u0422.\u041C\u043E\u043B\u043E\u043A\u043E \u043F\u0430\u0441\u0442.3,2% 900\u043C\u043B",
+      "price": "79.99",
+      "quantity": "1 \u0448\u0442.",
+      "totalPrice": "79.99"
+    },
+    {
+      "rawName": "\u041B\u0443\u043A \u0440\u0435\u043F\u0447\u0430\u0442\u044B\u0439 1\u043A\u0433",
+      "price": "75.49",
+      "quantity": "0.348 \u043A\u0433",
+      "totalPrice": "26.27"
+    },
+    {
+      "rawName": "\u0422\u043E\u043C\u0430\u0442\u044B 1\u043A\u0433",
+      "price": "159.99",
+      "quantity": "0.476 \u043A\u0433",
+      "totalPrice": "76.16"
+    }
+  ]
+}

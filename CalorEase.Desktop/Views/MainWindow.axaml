@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:CalorEase.Desktop.ViewModels;assembly=CalorEase.Desktop"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+        x:Class="CalorEase.Desktop.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="CalorEase.Desktop">
+	<Design.DataContext>
+		<vm:MainWindowViewModel />
+	</Design.DataContext>
+
+	<DockPanel>
+		<StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10">
+			<Button Command="{Binding NavigateToProductsCommand}" Content="Продукты" Margin="5" />
+			<Button Command="{Binding NavigateToDiaryCommand}" Content="Дневник" Margin="5" />
+			<Button Command="{Binding NavigateToReportCommand}" Content="Отчёт" Margin="5" />
+		</StackPanel>
+
+		<ContentControl Content="{Binding CurrentPage}" />
+	</DockPanel>
+</Window>

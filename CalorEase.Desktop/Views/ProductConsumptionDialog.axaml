@@ -1,0 +1,27 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:view="clr-namespace:CalorEase.Desktop.Views;assembly=CalorEase.Desktop"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        x:Class="CalorEase.Desktop.Views.ProductConsumptionDialog"
+        x:DataType="view:ProductConsumptionDialog"
+        Title="Настройка потребления">
+	<StackPanel Margin="12" Spacing="8">
+		<TextBlock Text="{Binding ProductName}" FontWeight="Bold"/>
+		<ComboBox SelectedIndex="{Binding SelectedModeIndex}" >
+			<ComboBoxItem>Стандартный</ComboBoxItem>
+			<ComboBoxItem>Автоматический ежедневный</ComboBoxItem>
+			<ComboBoxItem>Моментальный (при покупке)</ComboBoxItem>
+		</ComboBox>
+		<TextBlock Text="Порция (г):" />
+		<NumericUpDown Value="{Binding Quantity}" Minimum="0.1" Increment="10"/>
+
+		<CheckBox IsChecked="{Binding ApplyNow}" Content="Применить сейчас (для текущей покупки)" />
+		
+		<StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+			<Button Content="Отмена" Click="OnCancel"/>
+			<Button Content="Сохранить" Click="OnSave"/>
+		</StackPanel>
+	</StackPanel>
+</Window>

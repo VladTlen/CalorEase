@@ -1,0 +1,109 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+			 xmlns:vm="clr-namespace:CalorEase.Desktop.ViewModels;assembly=CalorEase.Desktop"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="CalorEase.Desktop.Views.ProductsView"
+			 x:Name="Root"
+			 x:DataType="vm:ProductsViewModel">
+	<Grid Margin="10">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+		</Grid.RowDefinitions>
+
+		<!-- Верхняя панель -->
+		<StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
+			<TextBlock Text="Дата:" VerticalAlignment="Center" />
+			<TextBlock Text="{Binding SelectedDate, StringFormat='dd.MM.yyyy'}" VerticalAlignment="Center" />
+			<TextBlock Text="Поиск:" VerticalAlignment="Center" Margin="20,0,0,0" />
+			<TextBox Text="{Binding SearchText}" Watermark="Введите название..." Width="200" />
+			<CheckBox IsChecked="{Binding ShowAllProducts}" Content="Все продукты" />
+			<Button Command="{Binding RefreshCommand}" Content="Обновить" />
+		</StackPanel>
+
+		<!-- Панель добавления -->
+		<StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
+			<TextBlock Text="Добавить:" VerticalAlignment="Center" />
+			<ComboBox ItemsSource="{Binding Items}"
+                      SelectedItem="{Binding SelectedProductForAdd}"
+                      Width="200">
+				<ComboBox.ItemTemplate>
+					<DataTemplate>
+						<TextBlock Text="{Binding DisplayName}" />
+					</DataTemplate>
+				</ComboBox.ItemTemplate>
+			</ComboBox>
+			<NumericUpDown Value="{Binding QuantityToAdd}" Minimum="0.1" Increment="10" Width="150" />
+			
+			<Button Command="{Binding AddConsumptionCommand}" Content="Добавить" />
+		</StackPanel>
+
+		<!-- Список продуктов -->
+		<Grid Grid.Row="2" Margin="0,10,0,0">
+			<Grid.RowDefinitions>
+				<RowDefinition Height="Auto" />
+				<RowDefinition Height="*" />
+			</Grid.RowDefinitions>
+
+			<!-- Заголовки -->
+			<Border Grid.Row="0" Background="#f0f0f0" Padding="5" CornerRadius="4">
+				<Grid>
+					<Grid.ColumnDefinitions>
+						<ColumnDefinition Width="300" />
+						<ColumnDefinition Width="80" />
+						<ColumnDefinition Width="80" />
+						<ColumnDefinition Width="80" />
+						<ColumnDefinition Width="60" />
+						<ColumnDefinition Width="60" />
+						<ColumnDefinition Width="60" />
+						<ColumnDefinition Width="80" />
+						<ColumnDefinition Width="120" />
+					</Grid.ColumnDefinitions>
+					<TextBlock Grid.Column="0" Text="Наименование" FontWeight="Bold" />
+					<TextBlock Grid.Column="1" Text="Всего" FontWeight="Bold" />
+					<TextBlock Grid.Column="2" Text="Использовано" FontWeight="Bold" />
+					<TextBlock Grid.Column="3" Text="В остатке" FontWeight="Bold" />
+					<TextBlock Grid.Column="4" Text="Ккал" FontWeight="Bold" />
+					<TextBlock Grid.Column="5" Text="Белки" FontWeight="Bold" />
+					<TextBlock Grid.Column="6" Text="Жиры" FontWeight="Bold" />
+					<TextBlock Grid.Column="7" Text="Углеводы" FontWeight="Bold" />
+					<TextBlock Grid.Column="8" Text="Срок годности" FontWeight="Bold" />
+				</Grid>
+			</Border>
+
+			<!-- Сам список -->
+			<ListBox Grid.Row="1" ItemsSource="{Binding Items}" Margin="0,5,0,0">
+				<ListBox.ItemTemplate>
+					<DataTemplate>
+						<StackPanel Orientation="Horizontal" Margin="5">
+							<!-- Контекстное меню на элементе -->
+							<StackPanel.ContextMenu>
+								<ContextMenu>
+									<MenuItem Header="Редактировать продукт"
+											  Command="{Binding DataContext.EditProductCommand, ElementName=Root}"
+											  CommandParameter="{Binding}" />
+									<MenuItem Header="Настроить потребление"
+											  Command="{Binding DataContext.EditConsumptionCommand, ElementName=Root}"
+											  CommandParameter="{Binding}" />
+								</ContextMenu>
+							</StackPanel.ContextMenu>
+
+							<TextBlock Text="{Binding DisplayName}" Width="300" />
+							<TextBlock Text="{Binding FormattedQuantity}" Width="80" />
+							<TextBlock Text="{Binding FormattedUsed}" Width="80" />
+							<TextBlock Text="{Binding FormattedAvailable}" Width="80" />
+							<TextBlock Text="{Binding Kcal, StringFormat='F0'}" Width="60" />
+							<TextBlock Text="{Binding Protein, StringFormat='F1'}" Width="60" />
+							<TextBlock Text="{Binding Fat, StringFormat='F1'}" Width="60" />
+							<TextBlock Text="{Binding Carb, StringFormat='F1'}" Width="80" />
+							<TextBlock Text="{Binding ExpiryInfo}" Width="120" />
+						</StackPanel>
+					</DataTemplate>
+				</ListBox.ItemTemplate>
+			</ListBox>
+		</Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+			 xmlns:vm="clr-namespace:CalorEase.Desktop.ViewModels;assembly=CalorEase.Desktop"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="CalorEase.Desktop.Views.DiaryView"
+			 x:DataType="vm:DiaryViewModel">
+	<Grid Margin="10">
+		<Grid.RowDefinitions>
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="Auto" />
+			<RowDefinition Height="*" />
+			<RowDefinition Height="Auto" />
+		</Grid.RowDefinitions>
+
+		<!-- Панель добавления -->
+		<StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
+			<TextBlock Text="Добавить:" VerticalAlignment="Center" />
+			<ComboBox ItemsSource="{Binding AvailableProducts}"
+                      SelectedItem="{Binding SelectedProduct}"
+                      Width="200">
+				<ComboBox.ItemTemplate>
+					<DataTemplate>
+						<TextBlock Text="{Binding DisplayName}" />
+					</DataTemplate>
+				</ComboBox.ItemTemplate>
+			</ComboBox>
+			<NumericUpDown Value="{Binding QuantityToAdd}" Minimum="0.1" Increment="10" Width="180" />
+			<Button Command="{Binding AddConsumptionCommand}" Content="Добавить" />
+		</StackPanel>
+
+		<!-- Выбор даты -->
+		<DatePicker Grid.Row="1" SelectedDate="{Binding SelectedDate}" Margin="0,0,0,10" />
+
+		<!-- Итоги -->
+		<StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="20" Margin="0,0,0,10">
+			<TextBlock Text="{Binding TotalKcal, StringFormat='Ккал: {0:F0}'}" />
+			<TextBlock Text="{Binding TotalProtein, StringFormat='Белки: {0:F1} г'}" />
+			<TextBlock Text="{Binding TotalFat, StringFormat='Жиры: {0:F1} г'}" />
+			<TextBlock Text="{Binding TotalCarb, StringFormat='Углеводы: {0:F1} г'}" />
+		</StackPanel>
+
+		<!-- Список -->
+		<ListBox Grid.Row="3" ItemsSource="{Binding Items}">
+			<ListBox.ItemTemplate>
+				<DataTemplate>
+					<StackPanel Orientation="Horizontal" Margin="5">
+						<TextBlock Text="{Binding ProductName}" Width="200" />
+						<TextBlock Text="{Binding Quantity, StringFormat='F1'}" Width="60" />
+						<TextBlock Text="{Binding Unit}" Width="40" />
+						<TextBlock Text="{Binding Kcal, StringFormat='F1'}" Width="60" />
+						<TextBlock Text="{Binding ConsumedAt, StringFormat='HH:mm'}" Width="60" />
+					</StackPanel>
+				</DataTemplate>
+			</ListBox.ItemTemplate>
+		</ListBox>
+	</Grid>
+</UserControl>

@@ -1,0 +1,13 @@
+<Solution>
+  <Project Path="Application/Application.csproj" Id="4ecf9441-3512-4f4c-9049-ff5fc5e41e3a" />
+  <Project Path="CalorEase.Desktop/CalorEase.Desktop.csproj" Id="770a11f5-289f-4d25-89ca-07abb20f700e" />
+  <Project Path="CalorEase/CalorEase.WebApi.csproj" />
+  <Project Path="Domain/Domain.csproj" Id="2f59d722-0f8a-4c5b-bde5-64595d8e11b3" />
+  <Project Path="Infrastucture.Mail/Mail.csproj" />
+  <Project Path="Infrastucture/Infrastucture.csproj" Id="a0354b1b-dbdd-47b7-8fbb-59c7e1563843" />
+  <Project Path="Products.Tests/Products.Tests.csproj" Id="3403ca12-eda5-4462-a02f-a70e262fe877" />
+  <Project Path="Products/Products.csproj" Id="44b0f7c9-93c1-48a0-ab50-cf0e7841de2b" />
+  <Project Path="Receipts.Tests/Receipts.Tests.csproj" Id="d1480579-9dbc-4620-860a-b77ee408fc2c" />
+  <Project Path="Receipts/Receipts.csproj" Id="f95de212-dcfa-4696-af60-9507ac38a5f1" />
+  <Project Path="Shared/Shared.csproj" Id="2555dd33-92e4-458a-b333-b67e26ce217b" />
+</Solution>
