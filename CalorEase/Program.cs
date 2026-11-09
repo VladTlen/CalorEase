@@ -20,11 +20,17 @@ builder.Logging.AddDebug();
 
 // 2. Настройка конфигурации (почта)
 builder.Services.Configure<EmailConfiguration>(builder.Configuration.GetSection("Email"));
+builder.Services.PostConfigure<EmailConfiguration>(config =>
+{
+	config.AppPassword = Environment.GetEnvironmentVariable("GMAIL_APP_PASSWORD") ?? config.AppPassword;
+});
 builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<EmailConfiguration>>().Value);
 
 // 3. DbContext (PostgreSQL)
+var connectionString = Environment.GetEnvironmentVariable("POSTGRES_CONNECTION_STRING")
+	?? builder.Configuration.GetConnectionString("Default");
 builder.Services.AddDbContext<CalorEaseDbContext>(options =>
-	options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+	options.UseNpgsql(connectionString));
 
 // 4. Регистрация репозиториев
 builder.Services.AddScoped<IMessageRepository, MessageRepository>();
