@@ -1,4 +1,5 @@
-﻿using Application.Interfaces.Services;
+using Application.Interfaces.Repositories;
+using Application.Interfaces.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CalorEase.Controllers;
@@ -8,13 +9,16 @@ namespace CalorEase.Controllers;
 public class ProcessingController : ControllerBase
 {
 	private readonly IProcessingService _processingService;
+	private readonly IEmailAccountRepository _emailAccountRepository;
 	private readonly ILogger<ProcessingController> _logger;
 
 	public ProcessingController(
 		IProcessingService processingService,
+		IEmailAccountRepository emailAccountRepository,
 		ILogger<ProcessingController> logger)
 	{
 		_processingService = processingService;
+		_emailAccountRepository = emailAccountRepository;
 		_logger = logger;
 	}
 
@@ -27,7 +31,11 @@ public class ProcessingController : ControllerBase
 		_logger.LogInformation("➡️ Запрос на обработку писем получен");
 		try
 		{
-			await _processingService.ProcessAsync(ct);
+			var account = await _emailAccountRepository.GetActiveAsync(ct);
+			if (account is null)
+				return NotFound(new { error = "Активный email-ящик не найден" });
+
+			await _processingService.ProcessAsync(account, ct);
 			_logger.LogInformation("✅ Обработка писем завершена успешно");
 			return Ok(new { message = "Обработка писем завершена" });
 		}

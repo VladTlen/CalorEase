@@ -7,30 +7,31 @@ using Microsoft.Extensions.Logging;
 namespace Application.Services;
 
 public class ReceiptProcessingService(
-	IEmailReceiver emailReceiver,
+	IEmailReceiverFactory emailReceiverFactory,
 	IMessageRepository messageRepository,
+	IEmailAccountRepository emailAccountRepository,
 	IReceiptParserResolver resolver,
 	IProductMatcher matcher,
 	ILogger<ReceiptProcessingService> logger) : IProcessingService
 {
-	public async Task ProcessAsync(CancellationToken ct = default)
+	public async Task ProcessAsync(EmailAccountEntity account, CancellationToken ct = default)
 	{
-		logger.LogInformation("🔄 Запуск обработки писем...");
+		logger.LogInformation("🔄 Запуск обработки писем для ящика {EmailAccountId}...", account.Id);
 
 		try
 		{
-			var lastMessageDate = await messageRepository.LastMessageDateAsync(ct);
-			logger.LogDebug($"📅 Дата последнего обработанного письма: {lastMessageDate}");
+			await using var emailReceiver = emailReceiverFactory.Create(account);
 
-			var messages = await emailReceiver.ReadMessagesAsync(lastMessageDate, ct);
+			var messages = await emailReceiver.ReadMessagesAsync(account.LastFetchedAt, ct);
 			logger.LogInformation($"📬 Получено {messages.Count()} писем с почты");
 			if (!messages.Any())
 			{
 				logger.LogInformation("✅ Новых писем нет, обработка завершена");
+				await MarkFetchedAsync(account, ct);
 				return;
 			}
 			var newIds = await messageRepository.FilterNewIdsAsync(
-				messages.Select(m => m.MessageId), ct);
+				account.Id, messages.Select(m => m.MessageId), ct);
 
 			var newMessages = messages
 				.Where(m => newIds.Contains(m.MessageId))
@@ -39,6 +40,7 @@ public class ReceiptProcessingService(
 			if (!newMessages.Any())
 			{
 				logger.LogInformation("✅ Все письма уже обработаны ранее");
+				await MarkFetchedAsync(account, ct);
 				return;
 			}
 
@@ -48,9 +50,10 @@ public class ReceiptProcessingService(
 			logger.LogInformation($"🆕 Обнаружено {newMessages.Count} новых писем для обработки");
 			foreach (var message in newMessages)
 			{
+				message.EmailAccountId = account.Id;
 				try
 				{
-					await ProcessMessageAsync(message, ct);
+					await ProcessMessageAsync(message, account, ct);
 					processed++;
 				}
 				catch (Exception ex)
@@ -61,12 +64,19 @@ public class ReceiptProcessingService(
 			}
 
 			await messageRepository.SaveMessagesAsync(newMessages, ct);
+			await MarkFetchedAsync(account, ct);
 		}
 		catch (Exception ex)
 		{
 			logger.LogCritical(ex, "💥 Критическая ошибка при обработке писем");
 			throw;
 		}
+	}
+
+	private async Task MarkFetchedAsync(EmailAccountEntity account, CancellationToken ct)
+	{
+		account.LastFetchedAt = DateTime.UtcNow;
+		await emailAccountRepository.UpdateAsync(account, ct);
 	}
 
 	/// <summary>
@@ -122,7 +132,7 @@ public class ReceiptProcessingService(
 	/// <summary>
 	/// Обрабатывает одно письмо: парсит и обогащает чек
 	/// </summary>
-	private async Task ProcessMessageAsync(MessageEntity message, CancellationToken ct)
+	private async Task ProcessMessageAsync(MessageEntity message, EmailAccountEntity account, CancellationToken ct)
 	{
 		logger.LogDebug($"📩 Начало обработки письма {message.MessageId} от {message.Sender}");
 		if (!IsMessageValid(message))
@@ -153,6 +163,7 @@ public class ReceiptProcessingService(
 
 		logger.LogInformation($"📄 Чек из письма {message.MessageId} содержит {receipt.Items.Count} товаров");
 
+		receipt.EmailAccountId = account.Id;
 		await EnrichReceiptAsync(receipt, ct);
 
 		var matchedCount = receipt.Items.Count(i => i.ProductId.HasValue);

@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Infrastucture.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -7,8 +7,14 @@ namespace Infrastucture.SeedData;
 
 public class DatabaseSeeder
 {
-	public static async Task SeedAsync(CalorEaseDbContext context, ILogger logger)
+	public static async Task SeedAsync(CalorEaseDbContext context, ILogger logger, CancellationToken ct = default)
 	{
+		if (await context.Products.AnyAsync(ct))
+		{
+			logger.LogInformation("База уже заполнена, сидер пропущен");
+			return;
+		}
+
 		logger.LogInformation("🚀 Запуск заполнения базы данных...");
 
 		await SeedNutrients(context, logger);

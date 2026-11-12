@@ -1,8 +1,9 @@
-﻿namespace Domain.Entities;
+namespace Domain.Entities;
 
 public class MessageEntity
 {
 	public Guid Id { get; init; } = Guid.NewGuid();
+	public Guid EmailAccountId { get; set; }
 	public string MessageId { get; set; } = null!;
 	public string? Subject { get; set; }
 	public string? Sender { get; set; }

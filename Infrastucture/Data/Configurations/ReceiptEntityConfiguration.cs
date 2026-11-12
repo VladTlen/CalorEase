@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -10,6 +10,11 @@ public class ReceiptEntityConfiguration : IEntityTypeConfiguration<ReceiptEntity
 	public void Configure(EntityTypeBuilder<ReceiptEntity> builder)
 	{
 		builder.HasKey(x => x.Id);
+		builder.Property(x => x.EmailAccountId).IsRequired();
+		builder.HasOne<EmailAccountEntity>()
+			   .WithMany()
+			   .HasForeignKey(x => x.EmailAccountId)
+			   .OnDelete(DeleteBehavior.Restrict);
 		builder.Property(x => x.Status).HasConversion<string>();
 		builder.Property(x => x.ErrorMessage).HasMaxLength(500);
 

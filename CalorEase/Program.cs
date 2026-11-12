@@ -1,9 +1,12 @@
 using Application.Interfaces.Repositories;
 using Application.Interfaces.Services;
 using Application.Services;
+using Domain.Entities;
+using Domain.Enums;
 using Infrastucture.Data;
 using Infrastucture.Mail;
 using Infrastucture.Repositories;
+using Infrastucture.Security;
 using Infrastucture.SeedData;
 using Mail.Configuration;
 using Microsoft.EntityFrameworkCore;
@@ -37,10 +40,12 @@ builder.Services.AddDbContext<CalorEaseDbContext>(options =>
 builder.Services.AddScoped<IMessageRepository, MessageRepository>();
 builder.Services.AddScoped<IReceiptRepository, ReceiptRepository>();
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
+builder.Services.AddScoped<IEmailAccountRepository, EmailAccountRepository>();
 
 // 5. Регистрация сервисов приложения
 builder.Services.AddScoped<IProcessingService, ReceiptProcessingService>();
-builder.Services.AddScoped<IEmailReceiver, ImapMessageFetcher>();
+builder.Services.AddSingleton<IPasswordProtector, AesGcmPasswordProtector>();
+builder.Services.AddSingleton<IEmailReceiverFactory, EmailReceiverFactory>();
 builder.Services.AddScoped<IProductMatcher, ProductMatcher>();
 //builder.Services.AddScoped<IProductCache, ProductCache>();
 builder.Services.AddSingleton<CalorEase.SyncState>();
@@ -69,6 +74,45 @@ using (var scope = app.Services.CreateScope())
 	var db = scope.ServiceProvider.GetRequiredService<CalorEaseDbContext>();
 	var logger = scope.ServiceProvider.GetRequiredService<ILogger<DatabaseSeeder>>();
 	await DatabaseSeeder.SeedAsync(db, logger);
+
+	if (!await db.EmailAccounts.AnyAsync())
+	{
+		var emailConfig = scope.ServiceProvider.GetRequiredService<IOptions<EmailConfiguration>>().Value;
+		if (!string.IsNullOrWhiteSpace(emailConfig.Address))
+		{
+			var owner = await db.Users.FirstOrDefaultAsync(x => x.TelegramChatId == 0);
+			if (owner is null)
+			{
+				owner = new UserEntity
+				{
+					TelegramChatId = 0,
+					DisplayName = "owner"
+				};
+				db.Users.Add(owner);
+			}
+
+			var passwordProtector = scope.ServiceProvider.GetRequiredService<IPasswordProtector>();
+			var account = new EmailAccountEntity
+			{
+				EmailAddress = emailConfig.Address.Trim().ToLowerInvariant(),
+				OwnerUserId = owner.Id,
+				ImapHost = builder.Configuration["Email:ImapHost"] ?? "imap.gmail.com",
+				EncryptedPassword = passwordProtector.Protect(emailConfig.AppPassword),
+				IsActive = true,
+				LastFetchedAt = null
+			};
+			db.EmailAccounts.Add(account);
+			db.UserEmailAccountAccess.Add(new UserEmailAccountAccessEntity
+			{
+				UserId = owner.Id,
+				EmailAccountId = account.Id,
+				Role = AccessRole.Owner
+			});
+
+			await db.SaveChangesAsync();
+			logger.LogInformation("Создан bootstrap-ящик {EmailAddress} с owner {UserId}.", account.EmailAddress, owner.Id);
+		}
+	}
 }
 
 // 10. Использование Swagger в разработке

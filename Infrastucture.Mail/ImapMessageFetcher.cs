@@ -1,6 +1,5 @@
-﻿using Application.Interfaces.Services;
+using Application.Interfaces.Services;
 using Domain.Entities;
-using Mail.Configuration;
 using MailKit;
 using MailKit.Net.Imap;
 using MailKit.Search;
@@ -11,13 +10,21 @@ namespace Infrastucture.Mail;
 public class ImapMessageFetcher : IEmailReceiver, IAsyncDisposable
 {
 	private readonly ImapClient _client = new ImapClient();
-	private readonly EmailConfiguration _emailConfig;
+	private readonly EmailAccountEntity _account;
+	private readonly string _password;
+	private readonly IReadOnlyList<string> _senders;
 	private readonly ILogger<ImapMessageFetcher> _logger;
 	private bool _disposed;
 
-	public ImapMessageFetcher(EmailConfiguration emailConfig, ILogger<ImapMessageFetcher> logger)
+	public ImapMessageFetcher(
+		EmailAccountEntity account,
+		IPasswordProtector passwordProtector,
+		IReadOnlyList<string> senders,
+		ILogger<ImapMessageFetcher> logger)
 	{
-		_emailConfig = emailConfig;
+		_account = account ?? throw new ArgumentNullException(nameof(account));
+		_password = passwordProtector.Unprotect(account.EncryptedPassword);
+		_senders = senders ?? throw new ArgumentNullException(nameof(senders));
 		_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 	}
 
@@ -35,8 +42,8 @@ public class ImapMessageFetcher : IEmailReceiver, IAsyncDisposable
 			_logger.LogInformation("Дата последнего обработанного письма: {Date}", after.Value);
 		}
 
-		var sendersList = _emailConfig.Senders.ToList();
-		if (sendersList == null || sendersList.Count == 0)
+		var sendersList = _senders.ToList();
+		if (sendersList.Count == 0)
 		{
 			var errorMessage = "Список отправителей пуст! Проверьте конфигурацию в appsettings.json";
 			_logger.LogError(errorMessage);
@@ -99,6 +106,7 @@ public class ImapMessageFetcher : IEmailReceiver, IAsyncDisposable
 				}
 				messages.Add(new MessageEntity
 				{
+					EmailAccountId = _account.Id,
 					MessageId = message.MessageId!,
 					Subject = message.Subject,
 					Sender = message.From.Mailboxes.FirstOrDefault()?.Address,
@@ -125,9 +133,9 @@ public class ImapMessageFetcher : IEmailReceiver, IAsyncDisposable
 			return;
 
 		_logger.LogDebug("Подключение к IMAP-серверу...");
-		await _client.ConnectAsync("imap.gmail.com", 993, true, ct);
+		await _client.ConnectAsync(_account.ImapHost, 993, true, ct);
 		_logger.LogDebug("Аутентификация...");
-		await _client.AuthenticateAsync(_emailConfig.Address, _emailConfig.AppPassword, ct);
+		await _client.AuthenticateAsync(_account.EmailAddress, _password, ct);
 		_logger.LogDebug("Подключение и аутентификация выполнены");
 
 	}

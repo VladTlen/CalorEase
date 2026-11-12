@@ -1,8 +1,5 @@
+using Application.Interfaces.Repositories;
 using Application.Interfaces.Services;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 
 namespace CalorEase;
 
@@ -44,9 +41,17 @@ public sealed class EmailFetchWorker(
 
 		try
 		{
-			using var scope = scopeFactory.CreateScope();
+			await using var scope = scopeFactory.CreateAsyncScope();
+			var emailAccountRepository = scope.ServiceProvider.GetRequiredService<IEmailAccountRepository>();
+			var account = await emailAccountRepository.GetActiveAsync(ct);
+			if (account is null)
+			{
+				logger.LogWarning("EmailFetchWorker: нет активного email-ящика, тик пропущен.");
+				return;
+			}
+
 			var processingService = scope.ServiceProvider.GetRequiredService<IProcessingService>();
-			await processingService.ProcessAsync(ct);
+			await processingService.ProcessAsync(account, ct);
 
 			syncState.RecordSuccess();
 			logger.LogInformation("EmailFetchWorker: fetch success");
@@ -57,8 +62,8 @@ public sealed class EmailFetchWorker(
 		}
 		catch (Exception ex)
 		{
-			syncState.RecordFailure(ex.Message);
 			logger.LogError(ex, "EmailFetchWorker: fetch failed");
+			syncState.RecordFailure(ex.Message);
 		}
 	}
 }

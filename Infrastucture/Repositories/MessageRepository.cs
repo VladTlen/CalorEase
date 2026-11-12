@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.Repositories;
+using Application.Interfaces.Repositories;
 using Domain.Entities;
 using Domain.Enums;
 using Infrastucture.Data;
@@ -18,7 +18,10 @@ public class MessageRepository : IMessageRepository
 		_logger = logger;
 	}
 
-	public async Task<HashSet<string>> FilterNewIdsAsync(IEnumerable<string> messageIds, CancellationToken ct = default)
+	public async Task<HashSet<string>> FilterNewIdsAsync(
+		Guid emailAccountId,
+		IEnumerable<string> messageIds,
+		CancellationToken ct = default)
 	{
 		try
 		{
@@ -27,7 +30,7 @@ public class MessageRepository : IMessageRepository
 				return new HashSet<string>();
 
 			var existingIds = await _db.Messages
-				.Where(m => ids.Contains(m.MessageId))
+				.Where(m => m.EmailAccountId == emailAccountId && ids.Contains(m.MessageId))
 				.Select(m => m.MessageId)
 				.ToListAsync(ct);
 
@@ -41,19 +44,6 @@ public class MessageRepository : IMessageRepository
 
 	}
 
-	public async Task<DateTime?> LastMessageDateAsync(CancellationToken ct = default)
-	{
-		try
-		{
-			var lastMessage = await _db.Messages.OrderByDescending(m => m.ReceivedAt).FirstOrDefaultAsync(ct);
-			return lastMessage?.ReceivedAt;
-		}
-		catch (Exception ex)
-		{
-			_logger.LogError(ex, "Ошибка при получении даты последнего сообщения");
-			throw;
-		}
-	}
 	public async Task SaveMessagesAsync(IEnumerable<MessageEntity> messages, CancellationToken ct = default)
 	{
 		try

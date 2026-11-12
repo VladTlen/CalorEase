@@ -1,31 +1,57 @@
 # CalorEase — Agent Rules
 
-## Hard rules (never break)
-- Do NOT modify `Desktop/`, `Receipts/*Parser*`, EF migrations, or the unit-conversion logic without explicit approval.
-- `Core/Contracts.csproj` is dead — do not reference it.
-- No secrets in `appsettings*.json`; use env vars.
+## Hard rules (never break without explicit approval)
+- Do NOT modify `CalorEase.Desktop/`, `Receipts/*Parser*`, EF migrations, or unit-conversion logic.
+- No secrets in `appsettings*.json`, `launchSettings.json`, or any tracked file; use env vars or User Secrets.
+- Do NOT recreate `Core/Contracts.csproj` — deleted intentionally.
+- Do NOT add `UserId` / auth / multi-tenancy without an approved plan — the project is single-user today.
+- Do NOT move `EmailFetchWorker` out of API into a separate project unless asked.
+- The bot does NOT call the API over HTTP; it reads PostgreSQL directly.
+- The bot does NOT fetch mail; only `EmailFetchWorker` (inside API) does.
 
 ## Commands
 - Build: `dotnet build CalorEase.slnx`
-- Test: `dotnet test` (if test project exists)
+- Build in DeepSeek Harness (MSBuild workaround, required):
+  `DOTNET_CLI_DO_NOT_USE_MSBUILD_SERVER=1 AVALONIA_TELEMETRY_OPTOUT=1 dotnet build CalorEase.slnx -m:1 -nodeReuse:false -p:UseSharedCompilation=false`
+- Tests: `dotnet test` — may fail in harness with VSTest Win32Exception; build-only is acceptable.
 
-## Architecture quick map
-- API: `CalorEase.API/`
-- Domain: `Domain/`
-- Application: `Application/`
-- Infrastructure: `Infrastructure/`
-- Telegram bot (new): `CalorEase.TelegramBot/`
+## Project layout (actual, TFM = net10.0)
+- `Application/` — DTOs, interfaces, services
+- `Domain/` — entities, enums
+- `Infrastucture/` — EF DbContext, repositories, seeders
+  (NOTE: spelled "Infrastucture", not "Infrastructure" — match the real folder)
+- `Infrastucture.Mail/` — IMAP fetcher (MailKit; `IAsyncDisposable`)
+- `Products/` — ProductMatcher, ProductNameNormalizer
+- `Receipts/` — parsers (Kontur, LifeMart, Pyaterochka) + resolver
+- `Shared/` — cross-cutting DTOs
+- `CalorEase/` — Web API (controllers, EmailFetchWorker, SyncState)
+- `CalorEase.TelegramBot/` — Telegram bot (console, long polling)
+- `CalorEase.Desktop/` — Avalonia UI + local SQLite (`ConsumptionRecord` lives here only)
+- `Products.Tests/`, `Receipts.Tests/` — tests
 
-## API
-- EmailFetchWorker работает в API, период 15 мин по умолчанию, статус — GET /api/sync/status.
+## Env vars
+- API: `POSTGRES_CONNECTION_STRING`, `GMAIL_APP_PASSWORD`
+- Bot: `POSTGRES_CONNECTION_STRING`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_CHAT_IDS`
+- `.env.example` documents all of them; `.env` and `launchSettings.json` are gitignored.
 
-## Known traps
-- `Quantity / 100` logic is duplicated and inconsistent across `PurchasesController` and `DiaryViewModel`. Never "fix" it inline — extract to a converter with golden tests first.
-- The seeder (`DatabaseSeeder.cs`) overwrites user edits on every API start.
+## API specifics
+- `EmailFetchWorker` is a `BackgroundService` INSIDE the API process. First tick on startup, then every `Email:FetchIntervalMinutes` (default 15).
+- `GET /api/sync/status` → `{ lastFetchAt, lastErrorAt, lastErrorMessage, totalFetches, failedFetches, isStale }` (backed by `SyncState` singleton).
+- `POST /api/processing/process` — manual fetch/parse/match trigger.
+- `POST /api/processing/rematch` — re-run matcher on unmatched items.
 
-## CalorEase.TelegramBot
-- Console app, TFM `net10.0`, long polling via Telegram.Bot.
-- Env: `TELEGRAM_BOT_TOKEN` (required), `TELEGRAM_ALLOWED_CHAT_IDS` (comma-separated; empty means the bot stays silent), `POSTGRES_CONNECTION_STRING`.
-- The bot does NOT fetch mail (no `ImapMessageFetcher`/Gmail client).
-- `/month` uses receipts only (`ReceiptItem`); Consumption is not read. The source label is hardcoded as "чеки покупок (куплено, не съедено)".
-- No EF migrations and no schema changes in this project.
+## Bot specifics
+- Console app, net10.0, Telegram.Bot long polling.
+- Today only command: `/month` — receipts only (`ReceiptItem`), not Consumption. Source label hardcoded: "чеки покупок (куплено, не съедено)".
+- Empty `TELEGRAM_ALLOWED_CHAT_IDS` = bot stays silent by design (warn in log is not a bug).
+
+## Known traps (ask before fixing inline)
+1. **Unit conversion is inconsistent.** `PurchasesController.GetPurchases` treats `"кг"` as-is (no ×1000), `ConvertToBase` does ×1000. Do NOT "fix" one side — Desktop and bot depend on current (buggy) numbers. Fix requires golden tests + `QuantityConverter`.
+2. **`DatabaseSeeder.SeedAsync` runs on every API start** and overwrites `Products` (DisplayName, NameAliases, IsIgnored, Kcal/Protein/Fat/Carb, UnitSize, DefaultUnit, ShelfLifeDays, UpdatedAt, IsActive, ProductNutrients) and `Nutrients`. User edits to products roll back on next API restart. Product decision, not a code bug.
+3. **Nutrients are stored twice**: denormalized `ProductEntity.Kcal/Protein/Fat/Carb` AND normalized `ProductNutrientEntity` rows. Unknown which is canonical. Ask before writing to either.
+4. **Failed receipts are lost.** `ReceiptProcessingService` logs `LogWarning` on parse failures but marks the message as processed anyway. Worker will not retry. Awaiting `Status` field + migration.
+5. **`ProductEntity.NameAliases` (jsonb `List<string>`) has no `ValueComparer`** — EF won't detect in-place list mutations. Warning is in EF logs.
+6. **`Consumption` exists only in Desktop SQLite** (`CalorEase.Desktop.Models.ConsumptionRecord`). Not on server. Bot must never read it; `/month` uses receipts.
+
+## When in doubt
+Ask ONE clarifying question before writing code. Do not invent file paths — see "Project layout" above.

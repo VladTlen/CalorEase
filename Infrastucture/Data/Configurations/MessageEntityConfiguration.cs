@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -10,6 +10,7 @@ public class MessageEntityConfiguration : IEntityTypeConfiguration<MessageEntity
 	public void Configure(EntityTypeBuilder<MessageEntity> builder)
 	{
 		builder.HasKey(x => x.Id);
+		builder.Property(x => x.EmailAccountId).IsRequired();
 		builder.Property(x => x.MessageId).IsRequired().HasMaxLength(255);
 		builder.Property(x => x.Sender).HasMaxLength(255);
 		builder.Property(x => x.Subject).HasMaxLength(500);
@@ -27,8 +28,13 @@ public class MessageEntityConfiguration : IEntityTypeConfiguration<MessageEntity
 			   .HasConversion(dateTimeConverter)
 			   .HasColumnType("timestamp with time zone");
 
-		builder.HasIndex(x => x.MessageId).IsUnique();
-		builder.HasIndex(x => x.ReceivedAt);
+		builder.HasOne<EmailAccountEntity>()
+			   .WithMany()
+			   .HasForeignKey(x => x.EmailAccountId)
+			   .OnDelete(DeleteBehavior.Restrict);
+
+		builder.HasIndex(x => new { x.EmailAccountId, x.MessageId }).IsUnique();
+		builder.HasIndex(x => new { x.EmailAccountId, x.ReceivedAt });
 		builder.HasIndex(x => x.Sender);
 	}
 }

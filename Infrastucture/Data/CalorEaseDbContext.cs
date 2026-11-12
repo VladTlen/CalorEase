@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastucture.Data;
@@ -7,6 +7,9 @@ public class CalorEaseDbContext : DbContext
 {
 	public CalorEaseDbContext(DbContextOptions<CalorEaseDbContext> options) : base(options) { }
 
+	public DbSet<UserEntity> Users { get; set; }
+	public DbSet<EmailAccountEntity> EmailAccounts { get; set; }
+	public DbSet<UserEmailAccountAccessEntity> UserEmailAccountAccess { get; set; }
 	public DbSet<MessageEntity> Messages { get; set; }
 	public DbSet<ReceiptEntity> Receipts { get; set; }
 	public DbSet<ReceiptItemEntity> ReceiptItems { get; set; }

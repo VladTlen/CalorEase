@@ -22,6 +22,52 @@ namespace Infrastucture.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Domain.Entities.EmailAccountEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EmailAddress")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("EncryptedPassword")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ImapHost")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasDefaultValue("imap.gmail.com");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastFetchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmailAddress")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive");
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.ToTable("EmailAccounts");
+                });
+
             modelBuilder.Entity("Domain.Entities.MessageEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -30,6 +76,9 @@ namespace Infrastucture.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EmailAccountId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("HtmlBody")
                         .HasColumnType("text");
@@ -52,12 +101,12 @@ namespace Infrastucture.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("MessageId")
+                    b.HasIndex("Sender");
+
+                    b.HasIndex("EmailAccountId", "MessageId")
                         .IsUnique();
 
-                    b.HasIndex("ReceivedAt");
-
-                    b.HasIndex("Sender");
+                    b.HasIndex("EmailAccountId", "ReceivedAt");
 
                     b.ToTable("Messages");
                 });
@@ -200,6 +249,9 @@ namespace Infrastucture.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid>("EmailAccountId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -216,6 +268,8 @@ namespace Infrastucture.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EmailAccountId");
 
                     b.HasIndex("MessageEntityId");
 
@@ -275,6 +329,70 @@ namespace Infrastucture.Migrations
                     b.ToTable("ReceiptItems");
                 });
 
+            modelBuilder.Entity("Domain.Entities.UserEmailAccountAccessEntity", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EmailAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("UserId", "EmailAccountId");
+
+                    b.HasIndex("EmailAccountId");
+
+                    b.ToTable("UserEmailAccountAccess");
+                });
+
+            modelBuilder.Entity("Domain.Entities.UserEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("TelegramChatId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TelegramChatId")
+                        .IsUnique();
+
+                    b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("Domain.Entities.EmailAccountEntity", b =>
+                {
+                    b.HasOne("Domain.Entities.UserEntity", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Domain.Entities.MessageEntity", b =>
+                {
+                    b.HasOne("Domain.Entities.EmailAccountEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmailAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Domain.Entities.ProductNutrientEntity", b =>
                 {
                     b.HasOne("Domain.Entities.NutrientEntity", "Nutrient")
@@ -296,6 +414,12 @@ namespace Infrastucture.Migrations
 
             modelBuilder.Entity("Domain.Entities.ReceiptEntity", b =>
                 {
+                    b.HasOne("Domain.Entities.EmailAccountEntity", null)
+                        .WithMany()
+                        .HasForeignKey("EmailAccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Domain.Entities.MessageEntity", "Message")
                         .WithMany("Receipts")
                         .HasForeignKey("MessageEntityId")
@@ -322,6 +446,30 @@ namespace Infrastucture.Migrations
                     b.Navigation("Receipt");
                 });
 
+            modelBuilder.Entity("Domain.Entities.UserEmailAccountAccessEntity", b =>
+                {
+                    b.HasOne("Domain.Entities.EmailAccountEntity", "EmailAccount")
+                        .WithMany("Accesses")
+                        .HasForeignKey("EmailAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.UserEntity", "User")
+                        .WithMany("UserEmailAccounts")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("EmailAccount");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Domain.Entities.EmailAccountEntity", b =>
+                {
+                    b.Navigation("Accesses");
+                });
+
             modelBuilder.Entity("Domain.Entities.MessageEntity", b =>
                 {
                     b.Navigation("Receipts");
@@ -335,6 +483,11 @@ namespace Infrastucture.Migrations
             modelBuilder.Entity("Domain.Entities.ReceiptEntity", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Domain.Entities.UserEntity", b =>
+                {
+                    b.Navigation("UserEmailAccounts");
                 });
 #pragma warning restore 612, 618
         }
