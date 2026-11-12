@@ -32,6 +32,7 @@ services.AddLogging(builder => builder.AddConsole().SetMinimumLevel(LogLevel.Inf
 
 services.AddDbContext<CalorEaseDbContext>(options => options.UseNpgsql(connectionString));
 services.AddScoped<IReceiptRepository, ReceiptRepository>();
+services.AddScoped<IProductCandidateRepository, ProductCandidateRepository>();
 services.AddScoped<INutritionReportService, NutritionReportService>();
 
 services.AddSingleton<ITelegramBotClient>(_ => new TelegramBotClient(token));

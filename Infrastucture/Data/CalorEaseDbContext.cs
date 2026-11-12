@@ -14,6 +14,7 @@ public class CalorEaseDbContext : DbContext
 	public DbSet<ReceiptEntity> Receipts { get; set; }
 	public DbSet<ReceiptItemEntity> ReceiptItems { get; set; }
 	public DbSet<ProductEntity> Products { get; set; }
+	public DbSet<ProductCandidateEntity> ProductCandidates { get; set; }
 	public DbSet<ProductNutrientEntity> ProductNutrients { get; set; }
 	public DbSet<NutrientEntity> Nutrients { get; set; }
 

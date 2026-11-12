@@ -36,13 +36,14 @@
 
 ## API specifics
 - `EmailFetchWorker` is a `BackgroundService` INSIDE the API process. First tick on startup, then every `Email:FetchIntervalMinutes` (default 15).
+- `ProductCandidateCollectorWorker` runs every 10 minutes by default and fills `ProductCandidates` from `ReceiptItems` with `ProductId = null`.
 - `GET /api/sync/status` → `{ lastFetchAt, lastErrorAt, lastErrorMessage, totalFetches, failedFetches, isStale }` (backed by `SyncState` singleton).
 - `POST /api/processing/process` — manual fetch/parse/match trigger.
 - `POST /api/processing/rematch` — re-run matcher on unmatched items.
 
 ## Bot specifics
 - Console app, net10.0, Telegram.Bot long polling.
-- Commands: `/start`, `/help`, `/month` (receipts only, not Consumption), `/date YYYY-MM-DD` (receipts for the date; no argument — today), `/receipts` (last month from today), `/receipts_calendar [YYYY-MM]` (calendar month). `/month` source label is hardcoded: "чеки покупок (куплено, не съедено)".
+- Commands: `/start`, `/help`, `/month` (receipts only, not Consumption), `/date YYYY-MM-DD` (receipts for the date; no argument — today), `/receipts` (last month from today), `/receipts_calendar [YYYY-MM]` (calendar month), `/unmatched` (unmatched product queue). `/month` source label is hardcoded: "чеки покупок (куплено, не съедено)".
 - Empty `TELEGRAM_ALLOWED_CHAT_IDS` = bot stays silent by design (warn in log is not a bug).
 
 ## Known traps (ask before fixing inline)

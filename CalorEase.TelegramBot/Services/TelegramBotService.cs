@@ -2,6 +2,7 @@ using Application.DTOs;
 using Application.Interfaces.Repositories;
 using Application.Interfaces.Services;
 using Domain.Entities;
+using Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
@@ -25,7 +26,8 @@ public sealed class TelegramBotService(
 		"/month — КБЖУ за последние 30 дней (по чекам покупок)\n" +
 		"/date YYYY-MM-DD — все чеки за дату (без даты — сегодня)\n" +
 		"/receipts — все чеки за последний месяц (от сегодняшней даты)\n" +
-		"/receipts_calendar [YYYY-MM] — все чеки за календарный месяц";
+		"/receipts_calendar [YYYY-MM] — все чеки за календарный месяц\n" +
+		"/unmatched — очередь несматченных продуктов";
 
 	private const string NoDataText =
 		"За последние 30 дней данных нет.\n" +
@@ -99,6 +101,7 @@ public sealed class TelegramBotService(
 			"/date" => HandleDateAsync(bot, chatId, argument, ct),
 			"/receipts" => HandleReceiptsAsync(bot, chatId, ct),
 			"/receipts_calendar" => HandleCalendarReceiptsAsync(bot, chatId, argument, ct),
+			"/unmatched" => HandleUnmatchedAsync(bot, chatId, ct),
 			_ => bot.SendMessage(chatId, "не понял. /help", cancellationToken: ct)
 		};
 
@@ -209,6 +212,16 @@ public sealed class TelegramBotService(
 		await bot.SendMessage(chatId, FormatReceipts(period, receipts), cancellationToken: ct);
 	}
 
+	private async Task HandleUnmatchedAsync(ITelegramBotClient bot, long chatId, CancellationToken ct)
+	{
+		using var scope = scopeFactory.CreateScope();
+		var candidateRepository = scope.ServiceProvider.GetRequiredService<IProductCandidateRepository>();
+		var candidates = await candidateRepository.GetAllAsync(ct);
+		var active = candidates.Where(x => x.Occurrences > 0).ToList();
+
+		await bot.SendMessage(chatId, FormatCandidates(active), cancellationToken: ct);
+	}
+
 	private async Task TrySendMessageAsync(
 		ITelegramBotClient bot,
 		long chatId,
@@ -249,6 +262,52 @@ public sealed class TelegramBotService(
 
 		return command.ToLowerInvariant();
 	}
+
+	private static string FormatCandidates(IReadOnlyList<ProductCandidateEntity> candidates)
+	{
+		if (candidates.Count == 0)
+			return "Очередь несматченных продуктов пуста.";
+
+		var pending = candidates.Count(x => x.Status == ProductCandidateStatus.Pending);
+		var needsReview = candidates.Count(x => x.Status == ProductCandidateStatus.NeedsReview);
+		var failed = candidates.Count(x => x.Status == ProductCandidateStatus.Failed);
+		var processing = candidates.Count(x => x.Status == ProductCandidateStatus.Processing);
+
+		var builder = new StringBuilder();
+		builder.AppendLine($"Несматченные продукты: {candidates.Count}");
+		builder.AppendLine(
+			$"В очереди: {pending}, нужна проверка: {needsReview}, ошибки: {failed}, в работе: {processing}");
+		builder.AppendLine();
+
+		var shown = 0;
+		foreach (var candidate in candidates
+			.OrderByDescending(x => x.Occurrences)
+			.ThenBy(x => x.RawName))
+		{
+			if (shown >= 20 || builder.Length > 3500)
+				break;
+
+			builder.AppendLine(
+				$"{shown + 1}) {candidate.RawName} — {candidate.Occurrences} поз. [{StatusLabel(candidate.Status)}]");
+			shown++;
+		}
+
+		if (candidates.Count > shown)
+			builder.AppendLine($"… и ещё {candidates.Count - shown}");
+
+		return builder.ToString().TrimEnd();
+	}
+
+	private static string StatusLabel(ProductCandidateStatus status) =>
+		status switch
+		{
+			ProductCandidateStatus.Pending => "в очереди",
+			ProductCandidateStatus.Processing => "в работе",
+			ProductCandidateStatus.Filled => "заполнен",
+			ProductCandidateStatus.Failed => "ошибка",
+			ProductCandidateStatus.NeedsReview => "нужна проверка",
+			_ => status.ToString()
+		};
 
 	private static string FormatReceipts(string period, IReadOnlyList<ReceiptEntity> receipts)
 	{

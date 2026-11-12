@@ -48,6 +48,14 @@ public class ReceiptRepository : IReceiptRepository
 			.ToListAsync(ct);
 	}
 
+	public async Task<List<ReceiptItemEntity>> GetUnmatchedItemsAsync(CancellationToken ct = default)
+	{
+		return await _db.ReceiptItems
+			.AsNoTracking()
+			.Where(i => i.ProductId == null)
+			.ToListAsync(ct);
+	}
+
 	public async Task<List<ReceiptItemEntity>> GetItemsForPeriodAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
 	{
 		var fromDateTime = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();

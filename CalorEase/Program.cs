@@ -41,15 +41,18 @@ builder.Services.AddScoped<IMessageRepository, MessageRepository>();
 builder.Services.AddScoped<IReceiptRepository, ReceiptRepository>();
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<IEmailAccountRepository, EmailAccountRepository>();
+builder.Services.AddScoped<IProductCandidateRepository, ProductCandidateRepository>();
 
 // 5. Регистрация сервисов приложения
 builder.Services.AddScoped<IProcessingService, ReceiptProcessingService>();
+builder.Services.AddScoped<IProductCandidateCollector, ProductCandidateCollector>();
 builder.Services.AddSingleton<IPasswordProtector, AesGcmPasswordProtector>();
 builder.Services.AddSingleton<IEmailReceiverFactory, EmailReceiverFactory>();
 builder.Services.AddScoped<IProductMatcher, ProductMatcher>();
 //builder.Services.AddScoped<IProductCache, ProductCache>();
 builder.Services.AddSingleton<CalorEase.SyncState>();
 builder.Services.AddHostedService<CalorEase.EmailFetchWorker>();
+builder.Services.AddHostedService<CalorEase.ProductCandidateCollectorWorker>();
 
 // 6. Парсеры и резолвер
 builder.Services.AddScoped<IReceiptParser, PyaterochkaParser>();
