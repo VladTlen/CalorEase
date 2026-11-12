@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -8,6 +8,9 @@ namespace Infrastucture.Migrations
     /// <inheritdoc />
     public partial class AddEmailAccountCentric : Migration
     {
+        private const string BootstrapUserId = "00000000-0000-0000-0000-000000000001";
+        private const string BootstrapEmailAccountId = "00000000-0000-0000-0000-000000000002";
+
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
@@ -18,20 +21,6 @@ namespace Infrastucture.Migrations
             migrationBuilder.DropIndex(
                 name: "IX_Messages_ReceivedAt",
                 table: "Messages");
-
-            migrationBuilder.AddColumn<Guid>(
-                name: "EmailAccountId",
-                table: "Receipts",
-                type: "uuid",
-                nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
-
-            migrationBuilder.AddColumn<Guid>(
-                name: "EmailAccountId",
-                table: "Messages",
-                type: "uuid",
-                nullable: false,
-                defaultValue: new Guid("00000000-0000-0000-0000-000000000000"));
 
             migrationBuilder.CreateTable(
                 name: "Users",
@@ -95,6 +84,62 @@ namespace Infrastucture.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
+
+            // Existing data is assigned to one bootstrap account. The API fills in
+            // the real email/password from configuration on the first start.
+            migrationBuilder.Sql($"""
+                INSERT INTO "Users" ("Id", "TelegramChatId", "DisplayName", "CreatedAt")
+                VALUES ('{BootstrapUserId}'::uuid, 0, 'owner', now())
+                ON CONFLICT ("Id") DO NOTHING;
+
+                INSERT INTO "EmailAccounts" ("Id", "EmailAddress", "OwnerUserId", "ImapHost", "EncryptedPassword", "IsActive", "LastFetchedAt", "CreatedAt")
+                VALUES ('{BootstrapEmailAccountId}'::uuid, 'legacy@local', '{BootstrapUserId}'::uuid, 'imap.gmail.com', '', true, NULL, now())
+                ON CONFLICT ("Id") DO NOTHING;
+
+                INSERT INTO "UserEmailAccountAccess" ("UserId", "EmailAccountId", "Role")
+                VALUES ('{BootstrapUserId}'::uuid, '{BootstrapEmailAccountId}'::uuid, 'Owner')
+                ON CONFLICT ("UserId", "EmailAccountId") DO NOTHING;
+                """);
+
+            migrationBuilder.AddColumn<Guid>(
+                name: "EmailAccountId",
+                table: "Receipts",
+                type: "uuid",
+                nullable: true);
+
+            migrationBuilder.AddColumn<Guid>(
+                name: "EmailAccountId",
+                table: "Messages",
+                type: "uuid",
+                nullable: true);
+
+            migrationBuilder.Sql($"""
+                UPDATE "Receipts"
+                SET "EmailAccountId" = '{BootstrapEmailAccountId}'::uuid
+                WHERE "EmailAccountId" IS NULL;
+
+                UPDATE "Messages"
+                SET "EmailAccountId" = '{BootstrapEmailAccountId}'::uuid
+                WHERE "EmailAccountId" IS NULL;
+                """);
+
+            migrationBuilder.AlterColumn<Guid>(
+                name: "EmailAccountId",
+                table: "Receipts",
+                type: "uuid",
+                nullable: false,
+                oldClrType: typeof(Guid),
+                oldType: "uuid",
+                oldNullable: true);
+
+            migrationBuilder.AlterColumn<Guid>(
+                name: "EmailAccountId",
+                table: "Messages",
+                type: "uuid",
+                nullable: false,
+                oldClrType: typeof(Guid),
+                oldType: "uuid",
+                oldNullable: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Receipts_EmailAccountId",

@@ -73,26 +73,31 @@ using (var scope = app.Services.CreateScope())
 {
 	var db = scope.ServiceProvider.GetRequiredService<CalorEaseDbContext>();
 	var logger = scope.ServiceProvider.GetRequiredService<ILogger<DatabaseSeeder>>();
+	await db.Database.MigrateAsync();
 	await DatabaseSeeder.SeedAsync(db, logger);
 
-	if (!await db.EmailAccounts.AnyAsync())
+	var emailConfig = scope.ServiceProvider.GetRequiredService<IOptions<EmailConfiguration>>().Value;
+	if (!string.IsNullOrWhiteSpace(emailConfig.Address))
 	{
-		var emailConfig = scope.ServiceProvider.GetRequiredService<IOptions<EmailConfiguration>>().Value;
-		if (!string.IsNullOrWhiteSpace(emailConfig.Address))
+		var owner = await db.Users.FirstOrDefaultAsync(x => x.TelegramChatId == 0);
+		if (owner is null)
 		{
-			var owner = await db.Users.FirstOrDefaultAsync(x => x.TelegramChatId == 0);
-			if (owner is null)
+			owner = new UserEntity
 			{
-				owner = new UserEntity
-				{
-					TelegramChatId = 0,
-					DisplayName = "owner"
-				};
-				db.Users.Add(owner);
-			}
+				TelegramChatId = 0,
+				DisplayName = "owner"
+			};
+			db.Users.Add(owner);
+		}
 
+		var account = await db.EmailAccounts
+			.OrderBy(x => x.CreatedAt)
+			.FirstOrDefaultAsync();
+
+		if (account is null)
+		{
 			var passwordProtector = scope.ServiceProvider.GetRequiredService<IPasswordProtector>();
-			var account = new EmailAccountEntity
+			account = new EmailAccountEntity
 			{
 				EmailAddress = emailConfig.Address.Trim().ToLowerInvariant(),
 				OwnerUserId = owner.Id,
@@ -108,9 +113,32 @@ using (var scope = app.Services.CreateScope())
 				EmailAccountId = account.Id,
 				Role = AccessRole.Owner
 			});
-
 			await db.SaveChangesAsync();
 			logger.LogInformation("Создан bootstrap-ящик {EmailAddress} с owner {UserId}.", account.EmailAddress, owner.Id);
+		}
+		else if (string.IsNullOrWhiteSpace(account.EncryptedPassword)
+			|| string.Equals(account.EmailAddress, "legacy@local", StringComparison.OrdinalIgnoreCase))
+		{
+			var passwordProtector = scope.ServiceProvider.GetRequiredService<IPasswordProtector>();
+			account.EmailAddress = emailConfig.Address.Trim().ToLowerInvariant();
+			account.ImapHost = builder.Configuration["Email:ImapHost"] ?? "imap.gmail.com";
+			account.EncryptedPassword = passwordProtector.Protect(emailConfig.AppPassword);
+			account.OwnerUserId = owner.Id;
+
+			var hasAccess = await db.UserEmailAccountAccess.AnyAsync(x =>
+				x.UserId == owner.Id && x.EmailAccountId == account.Id);
+			if (!hasAccess)
+			{
+				db.UserEmailAccountAccess.Add(new UserEmailAccountAccessEntity
+				{
+					UserId = owner.Id,
+					EmailAccountId = account.Id,
+					Role = AccessRole.Owner
+				});
+			}
+
+			await db.SaveChangesAsync();
+			logger.LogInformation("Bootstrap-ящик {EmailAddress} обновлён из конфигурации.", account.EmailAddress);
 		}
 	}
 }
