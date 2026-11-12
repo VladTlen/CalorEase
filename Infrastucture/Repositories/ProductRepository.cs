@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.Repositories;
+using Application.Interfaces.Repositories;
 using Domain.Entities;
 using Infrastucture.Data;
 using Microsoft.EntityFrameworkCore;
@@ -59,6 +59,12 @@ public class ProductRepository : IProductRepository
 			_logger.LogError(ex, "Ошибка при получении продукта по Id: {ProductId}", id);
 			throw;
 		}
+	}
+
+	public Task AddAsync(ProductEntity entity, CancellationToken ct = default)
+	{
+		_db.Products.Add(entity);
+		return Task.CompletedTask;
 	}
 
 	public async Task UpdateAsync(ProductEntity entity, CancellationToken ct = default)

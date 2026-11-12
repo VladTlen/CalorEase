@@ -4,6 +4,7 @@ using Application.Services;
 using Domain.Entities;
 using Domain.Enums;
 using Infrastucture.Data;
+using Infrastucture.External;
 using Infrastucture.Mail;
 using Infrastucture.Repositories;
 using Infrastucture.Security;
@@ -46,6 +47,9 @@ builder.Services.AddScoped<IProductCandidateRepository, ProductCandidateReposito
 // 5. Регистрация сервисов приложения
 builder.Services.AddScoped<IProcessingService, ReceiptProcessingService>();
 builder.Services.AddScoped<IProductCandidateCollector, ProductCandidateCollector>();
+builder.Services.AddScoped<IProductFiller, ProductFiller>();
+builder.Services.AddHttpClient<IProductLookup, OpenRouterTavilyProductLookup>(
+	client => client.Timeout = TimeSpan.FromSeconds(90));
 builder.Services.AddSingleton<IPasswordProtector, AesGcmPasswordProtector>();
 builder.Services.AddSingleton<IEmailReceiverFactory, EmailReceiverFactory>();
 builder.Services.AddScoped<IProductMatcher, ProductMatcher>();
@@ -53,6 +57,7 @@ builder.Services.AddScoped<IProductMatcher, ProductMatcher>();
 builder.Services.AddSingleton<CalorEase.SyncState>();
 builder.Services.AddHostedService<CalorEase.EmailFetchWorker>();
 builder.Services.AddHostedService<CalorEase.ProductCandidateCollectorWorker>();
+builder.Services.AddHostedService<CalorEase.ProductFillerWorker>();
 
 // 6. Парсеры и резолвер
 builder.Services.AddScoped<IReceiptParser, PyaterochkaParser>();

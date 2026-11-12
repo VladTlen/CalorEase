@@ -30,7 +30,7 @@
 - `Products.Tests/`, `Receipts.Tests/` — tests
 
 ## Env vars
-- API: `POSTGRES_CONNECTION_STRING`, `GMAIL_APP_PASSWORD`
+- API: `POSTGRES_CONNECTION_STRING`, `GMAIL_APP_PASSWORD`, `EMAIL_ENCRYPTION_KEY`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `TAVILY_API_KEY`
 - Bot: `POSTGRES_CONNECTION_STRING`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_CHAT_IDS`
 - `.env.example` documents all of them; `.env` and `launchSettings.json` are gitignored.
 
@@ -38,6 +38,7 @@
 - `EmailFetchWorker` is a `BackgroundService` INSIDE the API process. First tick on startup, then every `Email:FetchIntervalMinutes` (default 15).
 - `ProductCandidateCollectorWorker` runs every 10 minutes by default and fills `ProductCandidates` from `ReceiptItems` with `ProductId = null`.
 - Non-food names are filtered by `IProductFoodFilter`; existing non-food candidates are set to `Ignored` and hidden from `/unmatched`.
+- `ProductFillerWorker` runs every 10 minutes by default, uses OpenRouter + Tavily, and auto-creates `Product` only when all four macros and the unit are complete; `0` is valid, `null` means `NeedsReview`.
 - `GET /api/sync/status` → `{ lastFetchAt, lastErrorAt, lastErrorMessage, totalFetches, failedFetches, isStale }` (backed by `SyncState` singleton).
 - `POST /api/processing/process` — manual fetch/parse/match trigger.
 - `POST /api/processing/rematch` — re-run matcher on unmatched items.
