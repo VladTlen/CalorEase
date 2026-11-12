@@ -1,7 +1,11 @@
 using Application.DTOs;
+using Application.Interfaces.Repositories;
 using Application.Interfaces.Services;
+using Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
+using System.Text;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 
@@ -18,7 +22,8 @@ public sealed class TelegramBotService(
 		"Нажми /help, чтобы посмотреть доступные команды.";
 
 	private const string HelpText =
-		"/month — КБЖУ за последние 30 дней (по чекам покупок)";
+		"/month — КБЖУ за последние 30 дней (по чекам покупок)\n" +
+		"/date YYYY-MM-DD — все чеки за дату (без даты — сегодня)";
 
 	private const string NoDataText =
 		"За последние 30 дней данных нет.\n" +
@@ -63,13 +68,13 @@ public sealed class TelegramBotService(
 			return;
 		}
 
-		var command = ParseCommand(message.Text);
+		var command = ParseCommand(message.Text, out var argument);
 		if (command is null)
 			return;
 
 		try
 		{
-			await DispatchCommandAsync(bot, chatId, command, ct);
+			await DispatchCommandAsync(bot, chatId, command, argument, ct);
 		}
 		catch (Exception ex)
 		{
@@ -82,12 +87,14 @@ public sealed class TelegramBotService(
 		ITelegramBotClient bot,
 		long chatId,
 		string command,
+		string? argument,
 		CancellationToken ct) =>
 		command switch
 		{
 			"/start" => bot.SendMessage(chatId, StartText, cancellationToken: ct),
 			"/help" => bot.SendMessage(chatId, HelpText, cancellationToken: ct),
 			"/month" => HandleMonthAsync(bot, chatId, ct),
+			"/date" => HandleDateAsync(bot, chatId, argument, ct),
 			_ => bot.SendMessage(chatId, "не понял. /help", cancellationToken: ct)
 		};
 
@@ -105,6 +112,38 @@ public sealed class TelegramBotService(
 			: FormatMonthly(summary);
 
 		await bot.SendMessage(chatId, text, cancellationToken: ct);
+	}
+
+	private async Task HandleDateAsync(
+		ITelegramBotClient bot,
+		long chatId,
+		string? argument,
+		CancellationToken ct)
+	{
+		DateOnly date;
+		if (string.IsNullOrWhiteSpace(argument))
+		{
+			date = DateOnly.FromDateTime(DateTime.Now);
+		}
+		else if (!DateOnly.TryParseExact(
+			argument.Trim(),
+			"yyyy-MM-dd",
+			CultureInfo.InvariantCulture,
+			DateTimeStyles.None,
+			out date))
+		{
+			await bot.SendMessage(
+				chatId,
+				"Укажите дату в формате YYYY-MM-DD, например: /date 2026-11-12",
+				cancellationToken: ct);
+			return;
+		}
+
+		using var scope = scopeFactory.CreateScope();
+		var receiptRepository = scope.ServiceProvider.GetRequiredService<IReceiptRepository>();
+		var receipts = await receiptRepository.GetReceiptsForDateAsync(date, ct);
+
+		await bot.SendMessage(chatId, FormatReceipts(date, receipts), cancellationToken: ct);
 	}
 
 	private async Task TrySendMessageAsync(
@@ -129,19 +168,82 @@ public sealed class TelegramBotService(
 		return Task.CompletedTask;
 	}
 
-	private static string? ParseCommand(string text)
+	private static string? ParseCommand(string text, out string? argument)
 	{
+		argument = null;
 		var trimmed = text.Trim();
 		if (trimmed.Length == 0)
 			return null;
 
-		var command = trimmed.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries)[0];
+		var parts = trimmed.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+		var command = parts[0];
+		if (parts.Length > 1)
+			argument = parts[1].Trim();
+
 		var mentionIndex = command.IndexOf('@');
 		if (mentionIndex >= 0)
 			command = command[..mentionIndex];
 
 		return command.ToLowerInvariant();
 	}
+
+	private static string FormatReceipts(DateOnly date, IReadOnlyList<ReceiptEntity> receipts)
+	{
+		if (receipts.Count == 0)
+			return $"За {date:yyyy-MM-dd} чеков нет.";
+
+		var builder = new StringBuilder();
+		builder.AppendLine($"Чеки за {date:yyyy-MM-dd}: {receipts.Count}");
+		var truncated = false;
+
+		for (var index = 0; index < receipts.Count; index++)
+		{
+			if (builder.Length > 3500)
+			{
+				builder.AppendLine("… список обрезан");
+				break;
+			}
+
+			var receipt = receipts[index];
+			var time = receipt.PurchaseAt?.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture) ?? "—";
+			var itemsWithSum = receipt.Items.Where(i => i.Sum.HasValue).ToList();
+			var total = itemsWithSum.Sum(i => i.Sum!.Value);
+
+			builder.AppendLine();
+			builder.AppendLine(
+				$"{index + 1}) {time} — {(itemsWithSum.Count > 0 ? FormatMoney(total) : "—")}, позиций: {receipt.Items.Count}");
+
+			foreach (var item in receipt.Items)
+			{
+				if (builder.Length > 3500)
+				{
+					builder.AppendLine("… список обрезан");
+					truncated = true;
+					break;
+				}
+
+				var name = item.Product?.DisplayName ?? item.RawName;
+				var quantity = item.Quantity.HasValue
+					? item.Quantity.Value.ToString("0.###", CultureInfo.InvariantCulture)
+					: "—";
+				var quantityWithUnit = string.IsNullOrWhiteSpace(item.QuantityUnit)
+					? quantity
+					: $"{quantity} {item.QuantityUnit}";
+
+				builder.AppendLine($"   • {name} — {quantityWithUnit} — {FormatMoney(item.Sum)}");
+			}
+
+			if (truncated)
+				break;
+		}
+
+		return builder.ToString().TrimEnd();
+	}
+
+	private static string FormatMoney(long? kopecks) =>
+		kopecks.HasValue
+			? (kopecks.Value / 100m).ToString("0.00", CultureInfo.InvariantCulture) + " ₽"
+			: "—";
 
 	private static string FormatMonthly(MonthlyNutritionDto summary)
 	{

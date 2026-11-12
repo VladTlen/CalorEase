@@ -21,6 +21,20 @@ public class ReceiptRepository : IReceiptRepository
 			.ToListAsync(ct);
 	}
 
+	public async Task<List<ReceiptEntity>> GetReceiptsForDateAsync(DateOnly date, CancellationToken ct = default)
+	{
+		var fromDateTime = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
+		var toExclusive = date.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
+
+		return await _db.Receipts
+			.AsNoTracking()
+			.Include(r => r.Items)
+				.ThenInclude(i => i.Product)
+			.Where(r => r.PurchaseAt >= fromDateTime && r.PurchaseAt < toExclusive)
+			.OrderBy(r => r.PurchaseAt)
+			.ToListAsync(ct);
+	}
+
 	public async Task<List<ReceiptItemEntity>> GetAllItemsAsync(CancellationToken ct)
 	{
 		return await _db.ReceiptItems

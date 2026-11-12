@@ -42,7 +42,7 @@
 
 ## Bot specifics
 - Console app, net10.0, Telegram.Bot long polling.
-- Today only command: `/month` — receipts only (`ReceiptItem`), not Consumption. Source label hardcoded: "чеки покупок (куплено, не съедено)".
+- Commands: `/start`, `/help`, `/month` (receipts only, not Consumption), `/date YYYY-MM-DD` (receipts for the date; no argument — today). `/month` source label is hardcoded: "чеки покупок (куплено, не съедено)".
 - Empty `TELEGRAM_ALLOWED_CHAT_IDS` = bot stays silent by design (warn in log is not a bug).
 
 ## Known traps (ask before fixing inline)
