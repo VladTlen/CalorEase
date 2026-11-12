@@ -21,10 +21,16 @@ public class ReceiptRepository : IReceiptRepository
 			.ToListAsync(ct);
 	}
 
-	public async Task<List<ReceiptEntity>> GetReceiptsForDateAsync(DateOnly date, CancellationToken ct = default)
+	public Task<List<ReceiptEntity>> GetReceiptsForDateAsync(DateOnly date, CancellationToken ct = default) =>
+		GetReceiptsForPeriodAsync(date, date, ct);
+
+	public async Task<List<ReceiptEntity>> GetReceiptsForPeriodAsync(
+		DateOnly from,
+		DateOnly to,
+		CancellationToken ct = default)
 	{
-		var fromDateTime = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
-		var toExclusive = date.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
+		var fromDateTime = from.ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
+		var toExclusive = to.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Local).ToUniversalTime();
 
 		return await _db.Receipts
 			.AsNoTracking()

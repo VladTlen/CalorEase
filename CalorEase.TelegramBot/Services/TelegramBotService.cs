@@ -23,7 +23,9 @@ public sealed class TelegramBotService(
 
 	private const string HelpText =
 		"/month — КБЖУ за последние 30 дней (по чекам покупок)\n" +
-		"/date YYYY-MM-DD — все чеки за дату (без даты — сегодня)";
+		"/date YYYY-MM-DD — все чеки за дату (без даты — сегодня)\n" +
+		"/receipts — все чеки за последний месяц (от сегодняшней даты)\n" +
+		"/receipts_calendar [YYYY-MM] — все чеки за календарный месяц";
 
 	private const string NoDataText =
 		"За последние 30 дней данных нет.\n" +
@@ -95,6 +97,8 @@ public sealed class TelegramBotService(
 			"/help" => bot.SendMessage(chatId, HelpText, cancellationToken: ct),
 			"/month" => HandleMonthAsync(bot, chatId, ct),
 			"/date" => HandleDateAsync(bot, chatId, argument, ct),
+			"/receipts" => HandleReceiptsAsync(bot, chatId, ct),
+			"/receipts_calendar" => HandleCalendarReceiptsAsync(bot, chatId, argument, ct),
 			_ => bot.SendMessage(chatId, "не понял. /help", cancellationToken: ct)
 		};
 
@@ -143,7 +147,66 @@ public sealed class TelegramBotService(
 		var receiptRepository = scope.ServiceProvider.GetRequiredService<IReceiptRepository>();
 		var receipts = await receiptRepository.GetReceiptsForDateAsync(date, ct);
 
-		await bot.SendMessage(chatId, FormatReceipts(date, receipts), cancellationToken: ct);
+		await bot.SendMessage(
+			chatId,
+			FormatReceipts(date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), receipts),
+			cancellationToken: ct);
+	}
+
+	private async Task HandleReceiptsAsync(ITelegramBotClient bot, long chatId, CancellationToken ct)
+	{
+		var today = DateOnly.FromDateTime(DateTime.Now);
+		await SendReceiptsAsync(bot, chatId, today.AddMonths(-1), today, ct);
+	}
+
+	private async Task HandleCalendarReceiptsAsync(
+		ITelegramBotClient bot,
+		long chatId,
+		string? argument,
+		CancellationToken ct)
+	{
+		var today = DateOnly.FromDateTime(DateTime.Now);
+		DateOnly firstDay;
+
+		if (string.IsNullOrWhiteSpace(argument))
+		{
+			firstDay = new DateOnly(today.Year, today.Month, 1);
+		}
+		else if (!DateTime.TryParseExact(
+			argument.Trim(),
+			"yyyy-MM",
+			CultureInfo.InvariantCulture,
+			DateTimeStyles.None,
+			out var parsedMonth))
+		{
+			await bot.SendMessage(
+				chatId,
+				"Укажите месяц в формате YYYY-MM, например: /receipts_calendar 2026-11",
+				cancellationToken: ct);
+			return;
+		}
+		else
+		{
+			firstDay = new DateOnly(parsedMonth.Year, parsedMonth.Month, 1);
+		}
+
+		var lastDay = firstDay.AddMonths(1).AddDays(-1);
+		await SendReceiptsAsync(bot, chatId, firstDay, lastDay, ct);
+	}
+
+	private async Task SendReceiptsAsync(
+		ITelegramBotClient bot,
+		long chatId,
+		DateOnly from,
+		DateOnly to,
+		CancellationToken ct)
+	{
+		using var scope = scopeFactory.CreateScope();
+		var receiptRepository = scope.ServiceProvider.GetRequiredService<IReceiptRepository>();
+		var receipts = await receiptRepository.GetReceiptsForPeriodAsync(from, to, ct);
+
+		var period = $"{from:yyyy-MM-dd} … {to:yyyy-MM-dd}";
+		await bot.SendMessage(chatId, FormatReceipts(period, receipts), cancellationToken: ct);
 	}
 
 	private async Task TrySendMessageAsync(
@@ -187,13 +250,13 @@ public sealed class TelegramBotService(
 		return command.ToLowerInvariant();
 	}
 
-	private static string FormatReceipts(DateOnly date, IReadOnlyList<ReceiptEntity> receipts)
+	private static string FormatReceipts(string period, IReadOnlyList<ReceiptEntity> receipts)
 	{
 		if (receipts.Count == 0)
-			return $"За {date:yyyy-MM-dd} чеков нет.";
+			return $"За {period} чеков нет.";
 
 		var builder = new StringBuilder();
-		builder.AppendLine($"Чеки за {date:yyyy-MM-dd}: {receipts.Count}");
+		builder.AppendLine($"Чеки за {period}: {receipts.Count}");
 		var truncated = false;
 
 		for (var index = 0; index < receipts.Count; index++)
