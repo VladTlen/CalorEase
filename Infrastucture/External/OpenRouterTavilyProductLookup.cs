@@ -15,7 +15,7 @@ public sealed class OpenRouterTavilyProductLookup(
 	HttpClient httpClient,
 	ILogger<OpenRouterTavilyProductLookup> logger) : IProductLookup
 {
-	private const string DefaultModel = "meta-llama/llama-3.3-70b-instruct:free";
+	private const string DefaultModel = "baidu/ernie-5.5-flash-preview:free";
 	private const string TavilyEndpoint = "https://api.tavily.com/search";
 	private const string OpenRouterEndpoint = "https://openrouter.ai/api/v1/chat/completions";
 
