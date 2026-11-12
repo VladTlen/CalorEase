@@ -10,13 +10,17 @@ public sealed class ProductCandidateCollector(
 	IReceiptRepository receiptRepository,
 	IProductCandidateRepository candidateRepository,
 	IProductNameNormalizer normalizer,
+	IProductFoodFilter foodFilter,
 	ILogger<ProductCandidateCollector> logger) : IProductCandidateCollector
 {
 	public async Task<int> CollectAsync(CancellationToken ct = default)
 	{
 		var items = await receiptRepository.GetUnmatchedItemsAsync(ct);
+		var foodItems = items
+			.Where(i => foodFilter.IsFood(i.RawName))
+			.ToList();
 
-		var groups = items
+		var groups = foodItems
 			.Where(i => !string.IsNullOrWhiteSpace(i.RawName))
 			.Select(i => new
 			{
@@ -68,6 +72,9 @@ public sealed class ProductCandidateCollector(
 			{
 				candidate.Occurrences = 0;
 				candidate.UpdatedAt = now;
+
+				if (!foodFilter.IsFood(candidate.RawName))
+					candidate.Status = ProductCandidateStatus.Ignored;
 			}
 		}
 
@@ -77,8 +84,9 @@ public sealed class ProductCandidateCollector(
 		await candidateRepository.SaveChangesAsync(ct);
 
 		logger.LogInformation(
-			"ProductCandidateCollector: несматченных позиций {Items}, названий {Names}, новых {New}.",
+			"ProductCandidateCollector: несматченных позиций {Items}, пищевых {FoodItems}, названий {Names}, новых {New}.",
 			items.Count,
+			foodItems.Count,
 			groups.Count,
 			newCandidates.Count);
 

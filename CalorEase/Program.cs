@@ -62,6 +62,7 @@ builder.Services.AddScoped<IReceiptParserResolver, ReceiptParserResolver>();
 
 // 7. Нормализатор (без состояния — singleton)
 builder.Services.AddSingleton<IProductNameNormalizer, ProductNameNormalizer>();
+builder.Services.AddSingleton<IProductFoodFilter, ProductFoodFilter>();
 
 // 8. Добавление контроллеров
 builder.Services.AddControllers();

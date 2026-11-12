@@ -6,5 +6,6 @@ public enum ProductCandidateStatus
 	Processing,
 	Filled,
 	Failed,
-	NeedsReview
+	NeedsReview,
+	Ignored
 }

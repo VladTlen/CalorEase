@@ -37,6 +37,7 @@
 ## API specifics
 - `EmailFetchWorker` is a `BackgroundService` INSIDE the API process. First tick on startup, then every `Email:FetchIntervalMinutes` (default 15).
 - `ProductCandidateCollectorWorker` runs every 10 minutes by default and fills `ProductCandidates` from `ReceiptItems` with `ProductId = null`.
+- Non-food names are filtered by `IProductFoodFilter`; existing non-food candidates are set to `Ignored` and hidden from `/unmatched`.
 - `GET /api/sync/status` → `{ lastFetchAt, lastErrorAt, lastErrorMessage, totalFetches, failedFetches, isStale }` (backed by `SyncState` singleton).
 - `POST /api/processing/process` — manual fetch/parse/match trigger.
 - `POST /api/processing/rematch` — re-run matcher on unmatched items.

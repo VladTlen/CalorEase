@@ -306,6 +306,7 @@ public sealed class TelegramBotService(
 			ProductCandidateStatus.Filled => "заполнен",
 			ProductCandidateStatus.Failed => "ошибка",
 			ProductCandidateStatus.NeedsReview => "нужна проверка",
+			ProductCandidateStatus.Ignored => "непищевой",
 			_ => status.ToString()
 		};
 
