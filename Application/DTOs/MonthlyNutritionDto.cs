@@ -16,4 +16,7 @@ public class MonthlyNutritionDto
 	public int UnmatchedItemsCount { get; set; }
 	public int NoKbjuItemsCount { get; set; }
 	public int ExcludedItemsCount => TotalItemsCount - ItemsCount;
+	public List<NutritionContributionDto> TopProtein { get; set; } = new();
+	public List<NutritionContributionDto> TopFat { get; set; } = new();
+	public List<NutritionContributionDto> TopCarb { get; set; } = new();
 }

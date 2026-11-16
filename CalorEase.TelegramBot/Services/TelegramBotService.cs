@@ -606,9 +606,6 @@ public sealed class TelegramBotService(
 		builder.AppendLine($"  Белки:   {averageProtein:F0} г");
 		builder.AppendLine($"  Жиры:    {averageFat:F0} г");
 		builder.AppendLine($"  Углеводы:{averageCarb:F0} г");
-		builder.AppendLine();
-		builder.AppendLine(
-			$"Всего: {summary.Kcal:F0} ккал, Б {summary.Protein:F0} / Ж {summary.Fat:F0} / У {summary.Carb:F0} г");
 
 		if (summary.TotalItemsCount == 0)
 		{
@@ -617,15 +614,29 @@ public sealed class TelegramBotService(
 			return builder.ToString().TrimEnd();
 		}
 
-		builder.AppendLine(
-			$"Чеков: {summary.ReceiptsCount}; позиций в расчёте: {summary.ItemsCount}; не вошло: {summary.ExcludedItemsCount}");
-		if (summary.UnmatchedItemsCount > 0 || summary.NoKbjuItemsCount > 0)
-		{
-			builder.AppendLine(
-				$"  без продукта: {summary.UnmatchedItemsCount}; без КБЖУ: {summary.NoKbjuItemsCount}");
-		}
+		AppendTop(builder, "Топ-3 по белкам за период:", summary.TopProtein, "г");
+		AppendTop(builder, "Топ-3 по жирам за период:", summary.TopFat, "г");
+		AppendTop(builder, "Топ-3 по углеводам за период:", summary.TopCarb, "г");
 
-		builder.AppendLine($"Источник: {summary.SourceLabel}");
+		builder.AppendLine();
+		builder.AppendLine(
+			$"Всего за период: {summary.Kcal:F0} ккал, Б {summary.Protein:F0} / Ж {summary.Fat:F0} / У {summary.Carb:F0} г");
+
 		return builder.ToString().TrimEnd();
+	}
+
+	private static void AppendTop(
+		StringBuilder builder,
+		string title,
+		IReadOnlyList<NutritionContributionDto> items,
+		string unit)
+	{
+		if (items.Count == 0)
+			return;
+
+		builder.AppendLine();
+		builder.AppendLine(title);
+		foreach (var item in items)
+			builder.AppendLine($"  • {item.ProductName} — +{item.Amount:F0} {unit}");
 	}
 }

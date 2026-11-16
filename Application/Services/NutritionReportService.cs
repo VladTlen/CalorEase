@@ -24,6 +24,7 @@ public class NutritionReportService(IReceiptRepository receiptRepository) : INut
 		var days = Math.Max(1, to.DayNumber - from.DayNumber + 1);
 
 		var included = new List<(ReceiptItemEntity Item, double Amount)>();
+		var contributions = new Dictionary<Guid, Contribution>();
 		var unmatched = 0;
 		var noKbju = 0;
 
@@ -45,7 +46,18 @@ public class NutritionReportService(IReceiptRepository receiptRepository) : INut
 				continue;
 
 			// КБЖУ продуктов задаётся на 100 г / 100 мл.
-			included.Add((item, amount.Value / 100.0));
+			var factor = amount.Value / 100.0;
+			included.Add((item, factor));
+
+			if (!contributions.TryGetValue(item.Product.Id, out var contribution))
+			{
+				contribution = new Contribution { Name = item.Product.DisplayName };
+				contributions[item.Product.Id] = contribution;
+			}
+
+			contribution.Protein += (item.Product.Protein ?? 0) * factor;
+			contribution.Fat += (item.Product.Fat ?? 0) * factor;
+			contribution.Carb += (item.Product.Carb ?? 0) * factor;
 		}
 
 		return new MonthlyNutritionDto
@@ -62,7 +74,33 @@ public class NutritionReportService(IReceiptRepository receiptRepository) : INut
 			ReceiptsCount = items.Select(x => x.ReceiptEntityId).Distinct().Count(),
 			TotalItemsCount = items.Count,
 			UnmatchedItemsCount = unmatched,
-			NoKbjuItemsCount = noKbju
+			NoKbjuItemsCount = noKbju,
+			TopProtein = Top(contributions.Values, x => x.Protein),
+			TopFat = Top(contributions.Values, x => x.Fat),
+			TopCarb = Top(contributions.Values, x => x.Carb)
 		};
+	}
+
+	private static List<NutritionContributionDto> Top(
+		IEnumerable<Contribution> contributions,
+		Func<Contribution, double> selector) =>
+		contributions
+			.Where(x => selector(x) > 0)
+			.OrderByDescending(selector)
+			.ThenBy(x => x.Name)
+			.Take(3)
+			.Select(x => new NutritionContributionDto
+			{
+				ProductName = x.Name,
+				Amount = selector(x)
+			})
+			.ToList();
+
+	private sealed class Contribution
+	{
+		public string Name { get; init; } = "";
+		public double Protein { get; set; }
+		public double Fat { get; set; }
+		public double Carb { get; set; }
 	}
 }
