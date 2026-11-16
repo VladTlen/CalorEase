@@ -20,7 +20,7 @@ public class ReceiptProcessingService(
 
 		try
 		{
-			await using var emailReceiver = emailReceiverFactory.Create(account);
+			await using var emailReceiver = await emailReceiverFactory.CreateAsync(account, ct);
 
 			var messages = await emailReceiver.ReadMessagesAsync(account.LastFetchedAt, ct);
 			logger.LogInformation($"📬 Получено {messages.Count()} писем с почты");

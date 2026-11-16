@@ -4,5 +4,5 @@ namespace Application.Interfaces.Services;
 
 public interface IEmailReceiverFactory
 {
-	IEmailReceiver Create(EmailAccountEntity account);
+	Task<IEmailReceiver> CreateAsync(EmailAccountEntity account, CancellationToken ct = default);
 }

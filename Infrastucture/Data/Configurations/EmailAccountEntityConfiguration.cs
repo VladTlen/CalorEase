@@ -19,6 +19,11 @@ public class EmailAccountEntityConfiguration : IEntityTypeConfiguration<EmailAcc
 			   .HasMaxLength(255)
 			   .HasDefaultValue("imap.gmail.com");
 		builder.Property(x => x.EncryptedPassword).IsRequired();
+		builder.Property(x => x.Provider).HasConversion<string>().HasMaxLength(20);
+		builder.Property(x => x.AuthType).HasConversion<string>().HasMaxLength(20);
+		builder.Property(x => x.EncryptedRefreshToken).HasMaxLength(4000);
+		builder.Property(x => x.OAuthScopes).HasMaxLength(1000);
+		builder.Property(x => x.OAuthLastError).HasMaxLength(2000);
 		builder.Property(x => x.IsActive).IsRequired();
 
 		var nullableDateTimeConverter = new ValueConverter<DateTime?, DateTime?>(
@@ -37,12 +42,17 @@ public class EmailAccountEntityConfiguration : IEntityTypeConfiguration<EmailAcc
 			   .HasConversion(dateTimeConverter)
 			   .HasColumnType("timestamp with time zone");
 
+		builder.Property(x => x.OAuthTokenExpiresAt)
+			   .HasConversion(nullableDateTimeConverter)
+			   .HasColumnType("timestamp with time zone");
+
 		builder.HasOne(x => x.Owner)
 			   .WithMany()
 			   .HasForeignKey(x => x.OwnerUserId)
 			   .OnDelete(DeleteBehavior.Restrict);
 
 		builder.HasIndex(x => x.EmailAddress).IsUnique();
+		builder.HasIndex(x => x.GroupId);
 		builder.HasIndex(x => x.IsActive);
 	}
 }

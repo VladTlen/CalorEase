@@ -1,6 +1,7 @@
 using Application.Interfaces.Repositories;
 using Application.Interfaces.Services;
 using Application.Services;
+using CalorEase;
 using Domain.Entities;
 using Domain.Enums;
 using Infrastucture.Data;
@@ -10,10 +11,13 @@ using Infrastucture.Repositories;
 using Infrastucture.Security;
 using Infrastucture.SeedData;
 using Mail.Configuration;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Products;
 using Receipts.Parsers;
+
+CalorEase.EnvFileLoader.Load(Directory.GetCurrentDirectory(), AppContext.BaseDirectory);
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -53,6 +57,7 @@ builder.Services.AddHttpClient<IProductLookup, OpenRouterTavilyProductLookup>(
 	client => client.Timeout = TimeSpan.FromSeconds(90));
 builder.Services.AddSingleton<IPasswordProtector, AesGcmPasswordProtector>();
 builder.Services.AddSingleton<IEmailReceiverFactory, EmailReceiverFactory>();
+builder.Services.AddHttpClient<IEmailAccessTokenProvider, GoogleEmailAccessTokenProvider>();
 builder.Services.AddScoped<IProductMatcher, ProductMatcher>();
 //builder.Services.AddScoped<IProductCache, ProductCache>();
 builder.Services.AddSingleton<CalorEase.SyncState>();
@@ -72,6 +77,16 @@ builder.Services.AddSingleton<IProductFoodFilter, ProductFoodFilter>();
 
 // 8. Добавление контроллеров
 builder.Services.AddControllers();
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+	.AddCookie(options =>
+	{
+		options.Cookie.Name = "CalorEase.Auth";
+		options.Cookie.SameSite = SameSiteMode.Lax;
+		options.LoginPath = "/account";
+		options.ExpireTimeSpan = TimeSpan.FromDays(30);
+	});
+builder.Services.AddAuthorization();
+builder.Services.AddHttpClient<GoogleOAuthService>();
 
 // 9. Swagger (опционально)
 builder.Services.AddEndpointsApiExplorer();
@@ -134,6 +149,7 @@ using (var scope = app.Services.CreateScope())
 			account.ImapHost = builder.Configuration["Email:ImapHost"] ?? "imap.gmail.com";
 			account.EncryptedPassword = passwordProtector.Protect(emailConfig.AppPassword);
 			account.OwnerUserId = owner.Id;
+			account.AuthType = EmailAuthType.AppPassword;
 
 			var hasAccess = await db.UserEmailAccountAccess.AnyAsync(x =>
 				x.UserId == owner.Id && x.EmailAccountId == account.Id);
@@ -150,6 +166,20 @@ using (var scope = app.Services.CreateScope())
 			await db.SaveChangesAsync();
 			logger.LogInformation("Bootstrap-ящик {EmailAddress} обновлён из конфигурации.", account.EmailAddress);
 		}
+
+		if (owner.GroupId is null)
+		{
+			var group = new GroupEntity
+			{
+				Name = "Моя группа",
+				OwnerUserId = owner.Id
+			};
+			db.Groups.Add(group);
+			owner.GroupId = group.Id;
+		}
+
+		account.GroupId ??= owner.GroupId;
+		await db.SaveChangesAsync();
 	}
 }
 
@@ -161,6 +191,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

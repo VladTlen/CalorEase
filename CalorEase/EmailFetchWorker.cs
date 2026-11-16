@@ -43,18 +43,34 @@ public sealed class EmailFetchWorker(
 		{
 			await using var scope = scopeFactory.CreateAsyncScope();
 			var emailAccountRepository = scope.ServiceProvider.GetRequiredService<IEmailAccountRepository>();
-			var account = await emailAccountRepository.GetActiveAsync(ct);
-			if (account is null)
+			var accounts = await emailAccountRepository.GetActiveAllAsync(ct);
+			if (accounts.Count == 0)
 			{
-				logger.LogWarning("EmailFetchWorker: нет активного email-ящика, тик пропущен.");
+				logger.LogWarning("EmailFetchWorker: нет активных email-ящиков, тик пропущен.");
 				return;
 			}
 
 			var processingService = scope.ServiceProvider.GetRequiredService<IProcessingService>();
-			await processingService.ProcessAsync(account, ct);
+			var processed = 0;
+			foreach (var account in accounts)
+			{
+				try
+				{
+					await processingService.ProcessAsync(account, ct);
+					processed++;
+				}
+				catch (Exception ex)
+				{
+					logger.LogError(ex, "EmailFetchWorker: ошибка ящика {Email}", account.EmailAddress);
+				}
+			}
 
-			syncState.RecordSuccess();
-			logger.LogInformation("EmailFetchWorker: fetch success");
+			if (processed > 0)
+				syncState.RecordSuccess();
+			else
+				throw new InvalidOperationException("Ни один почтовый ящик не обработан.");
+
+			logger.LogInformation("EmailFetchWorker: fetch success, ящиков: {Count}", processed);
 		}
 		catch (OperationCanceledException) when (ct.IsCancellationRequested)
 		{

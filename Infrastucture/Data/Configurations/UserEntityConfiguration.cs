@@ -10,7 +10,6 @@ public class UserEntityConfiguration : IEntityTypeConfiguration<UserEntity>
 	public void Configure(EntityTypeBuilder<UserEntity> builder)
 	{
 		builder.HasKey(x => x.Id);
-		builder.Property(x => x.TelegramChatId).IsRequired();
 		builder.Property(x => x.DisplayName).HasMaxLength(200);
 
 		var dateTimeConverter = new ValueConverter<DateTime, DateTime>(
@@ -21,6 +20,8 @@ public class UserEntityConfiguration : IEntityTypeConfiguration<UserEntity>
 			   .HasConversion(dateTimeConverter)
 			   .HasColumnType("timestamp with time zone");
 
-		builder.HasIndex(x => x.TelegramChatId).IsUnique();
+		builder.HasIndex(x => x.TelegramChatId)
+			.IsUnique()
+			.HasFilter("\"TelegramChatId\" IS NOT NULL");
 	}
 }

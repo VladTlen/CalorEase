@@ -8,6 +8,8 @@ public class CalorEaseDbContext : DbContext
 	public CalorEaseDbContext(DbContextOptions<CalorEaseDbContext> options) : base(options) { }
 
 	public DbSet<UserEntity> Users { get; set; }
+	public DbSet<UserLoginEntity> UserLogins { get; set; }
+	public DbSet<GroupEntity> Groups { get; set; }
 	public DbSet<EmailAccountEntity> EmailAccounts { get; set; }
 	public DbSet<UserEmailAccountAccessEntity> UserEmailAccountAccess { get; set; }
 	public DbSet<MessageEntity> Messages { get; set; }

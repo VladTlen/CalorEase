@@ -3,6 +3,7 @@ using Domain.Entities;
 using MailKit;
 using MailKit.Net.Imap;
 using MailKit.Search;
+using MailKit.Security;
 using Microsoft.Extensions.Logging;
 
 namespace Infrastucture.Mail;
@@ -12,6 +13,7 @@ public class ImapMessageFetcher : IEmailReceiver, IAsyncDisposable
 	private readonly ImapClient _client = new ImapClient();
 	private readonly EmailAccountEntity _account;
 	private readonly string _password;
+	private readonly string? _oauthAccessToken;
 	private readonly IReadOnlyList<string> _senders;
 	private readonly ILogger<ImapMessageFetcher> _logger;
 	private bool _disposed;
@@ -20,10 +22,14 @@ public class ImapMessageFetcher : IEmailReceiver, IAsyncDisposable
 		EmailAccountEntity account,
 		IPasswordProtector passwordProtector,
 		IReadOnlyList<string> senders,
-		ILogger<ImapMessageFetcher> logger)
+		ILogger<ImapMessageFetcher> logger,
+		string? oauthAccessToken = null)
 	{
 		_account = account ?? throw new ArgumentNullException(nameof(account));
-		_password = passwordProtector.Unprotect(account.EncryptedPassword);
+		_password = string.IsNullOrWhiteSpace(account.EncryptedPassword)
+			? ""
+			: passwordProtector.Unprotect(account.EncryptedPassword);
+		_oauthAccessToken = oauthAccessToken;
 		_senders = senders ?? throw new ArgumentNullException(nameof(senders));
 		_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 	}
@@ -135,7 +141,16 @@ public class ImapMessageFetcher : IEmailReceiver, IAsyncDisposable
 		_logger.LogDebug("Подключение к IMAP-серверу...");
 		await _client.ConnectAsync(_account.ImapHost, 993, true, ct);
 		_logger.LogDebug("Аутентификация...");
-		await _client.AuthenticateAsync(_account.EmailAddress, _password, ct);
+		if (!string.IsNullOrWhiteSpace(_oauthAccessToken))
+		{
+			await _client.AuthenticateAsync(
+				new SaslMechanismOAuth2(_account.EmailAddress, _oauthAccessToken),
+				ct);
+		}
+		else
+		{
+			await _client.AuthenticateAsync(_account.EmailAddress, _password, ct);
+		}
 		_logger.LogDebug("Подключение и аутентификация выполнены");
 
 	}
