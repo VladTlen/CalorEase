@@ -29,8 +29,7 @@ public sealed class GoogleOAuthService(HttpClient httpClient)
 			["scope"] = scope,
 			["state"] = state,
 			["access_type"] = offline ? "offline" : "online",
-			["prompt"] = offline ? "consent" : "select_account",
-			["include_granted_scopes"] = "true"
+			["prompt"] = offline ? "consent" : "select_account"
 		};
 
 		return "https://accounts.google.com/o/oauth2/v2/auth?" +
