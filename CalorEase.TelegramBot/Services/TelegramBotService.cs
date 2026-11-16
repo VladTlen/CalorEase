@@ -614,9 +614,9 @@ public sealed class TelegramBotService(
 			return builder.ToString().TrimEnd();
 		}
 
-		AppendTop(builder, "Топ-3 по белкам за период:", summary.TopProtein, "г");
-		AppendTop(builder, "Топ-3 по жирам за период:", summary.TopFat, "г");
-		AppendTop(builder, "Топ-3 по углеводам за период:", summary.TopCarb, "г");
+		AppendTop(builder, "Топ-3 по белкам в среднем в день:", summary.TopProtein, days, "г");
+		AppendTop(builder, "Топ-3 по жирам в среднем в день:", summary.TopFat, days, "г");
+		AppendTop(builder, "Топ-3 по углеводам в среднем в день:", summary.TopCarb, days, "г");
 
 		builder.AppendLine();
 		builder.AppendLine(
@@ -629,6 +629,7 @@ public sealed class TelegramBotService(
 		StringBuilder builder,
 		string title,
 		IReadOnlyList<NutritionContributionDto> items,
+		int days,
 		string unit)
 	{
 		if (items.Count == 0)
@@ -637,6 +638,7 @@ public sealed class TelegramBotService(
 		builder.AppendLine();
 		builder.AppendLine(title);
 		foreach (var item in items)
-			builder.AppendLine($"  • {item.ProductName} — +{item.Amount:F0} {unit}");
+			builder.AppendLine(
+				$"  • {item.ProductName} — {item.Amount / Math.Max(1, days):F1} {unit}/день");
 	}
 }
