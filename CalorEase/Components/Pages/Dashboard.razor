@@ -60,7 +60,7 @@
                     </div>
                 </div>
                 <div class="hero-note">
-                    Прогноз на месяц: <strong>@Format(ProjectedKcal) ккал</strong>
+                    Прогноз покупок на месяц: <strong>≈ @Format(ProjectedKcal) ккал</strong>, если текущий темп сохранится.
                 </div>
             </article>
 
@@ -115,7 +115,7 @@
                         {
                             <div class="bar-column" title="@point.Date.ToString("dd.MM") · @Format(point.Kcal) ккал">
                                 <div class="bar-track">
-                                    <div class="bar-fill" style="height:@(BarHeight(point.Kcal))%"></div>
+                                    <div class="bar-fill" style="height:@(BarHeight(point.Kcal))px"></div>
                                 </div>
                                 <span>@point.Date.Day</span>
                             </div>
@@ -237,7 +237,7 @@
     private double BarHeight(double value)
     {
         var max = data?.Daily.Max(x => x.Kcal) ?? 0;
-        return max <= 0 ? 0 : Math.Max(2, value / max * 100);
+        return max <= 0 ? 2 : Math.Max(2, value / max * 140);
     }
 
     private static string Format(double value) => value.ToString("N0");

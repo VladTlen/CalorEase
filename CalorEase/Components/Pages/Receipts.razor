@@ -99,7 +99,7 @@
                             <div class="item-table">
                                 @foreach (var line in receipt.Items)
                                 {
-                                    <div class="item-row">
+                                    <div class="item-row @(CategoryFilter.Length > 0 && line.Category != CategoryFilter ? "item-muted" : "")">
                                         <div class="item-name">
                                             <strong>@line.ProductName</strong>
                                             <small>@line.RawName</small>
