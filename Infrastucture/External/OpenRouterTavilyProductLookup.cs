@@ -54,7 +54,9 @@ public sealed class OpenRouterTavilyProductLookup(
 			throw new ProductLookupValidationException($"LLM вернул невалидный JSON: {ex.Message}");
 		}
 
-		return Validate(data);
+		var result = Validate(data);
+		result.Model = model;
+		return result;
 	}
 
 	private async Task<List<TavilySource>> SearchAsync(string rawName, string apiKey, CancellationToken ct)

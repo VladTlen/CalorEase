@@ -16,6 +16,8 @@ public class ProductCandidateEntityConfiguration : IEntityTypeConfiguration<Prod
 			   .HasConversion<string>()
 			   .HasMaxLength(20);
 		builder.Property(x => x.LastError).HasMaxLength(2000);
+		builder.Property(x => x.SourceUrl).HasMaxLength(1000);
+		builder.Property(x => x.LookupModel).HasMaxLength(100);
 
 		var dateTimeConverter = new ValueConverter<DateTime, DateTime>(
 			d => d,
@@ -32,6 +34,12 @@ public class ProductCandidateEntityConfiguration : IEntityTypeConfiguration<Prod
 			   .HasColumnType("timestamp with time zone");
 		builder.Property(x => x.UpdatedAt)
 			   .HasConversion(dateTimeConverter)
+			   .HasColumnType("timestamp with time zone");
+		builder.Property(x => x.FilledAt)
+			   .HasConversion(
+				   new ValueConverter<DateTime?, DateTime?>(
+					   d => d,
+					   d => d.HasValue ? DateTime.SpecifyKind(d.Value, DateTimeKind.Utc) : d))
 			   .HasColumnType("timestamp with time zone");
 
 		builder.HasOne(x => x.Product)

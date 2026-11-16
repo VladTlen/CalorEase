@@ -85,6 +85,10 @@ public sealed class ProductFiller(
 				candidate.Status = ProductCandidateStatus.Filled;
 				candidate.Occurrences = 0;
 				candidate.LastError = null;
+				candidate.SourceUrl = result.SourceUrl;
+				candidate.LookupModel = result.Model;
+				candidate.Confidence = result.Confidence;
+				candidate.FilledAt = DateTime.UtcNow;
 				candidate.UpdatedAt = DateTime.UtcNow;
 
 				await candidateRepository.SaveChangesAsync(ct);

@@ -15,6 +15,10 @@ public class ProductCandidateEntity
 	public DateTime LastSeenAt { get; set; } = DateTime.UtcNow;
 	public int Attempts { get; set; }
 	public string? LastError { get; set; }
+	public string? SourceUrl { get; set; }
+	public string? LookupModel { get; set; }
+	public double? Confidence { get; set; }
+	public DateTime? FilledAt { get; set; }
 	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 	public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }

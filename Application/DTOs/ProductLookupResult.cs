@@ -15,4 +15,5 @@ public sealed class ProductLookupResult
 	public int? ShelfLifeDays { get; set; }
 	public string SourceUrl { get; set; } = "";
 	public double Confidence { get; set; }
+	public string Model { get; set; } = "";
 }

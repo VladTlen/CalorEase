@@ -27,7 +27,8 @@ public sealed class TelegramBotService(
 		"/date YYYY-MM-DD — все чеки за дату (без даты — сегодня)\n" +
 		"/receipts — все чеки за последний месяц (от сегодняшней даты)\n" +
 		"/receipts_calendar [YYYY-MM] — все чеки за календарный месяц\n" +
-		"/unmatched — очередь несматченных продуктов";
+		"/unmatched — очередь несматченных продуктов\n" +
+		"/filled [N] — последние заполненные продукты (по умолчанию 10)";
 
 	private const string NoDataText =
 		"За последние 30 дней данных нет.\n" +
@@ -102,6 +103,7 @@ public sealed class TelegramBotService(
 			"/receipts" => HandleReceiptsAsync(bot, chatId, ct),
 			"/receipts_calendar" => HandleCalendarReceiptsAsync(bot, chatId, argument, ct),
 			"/unmatched" => HandleUnmatchedAsync(bot, chatId, ct),
+			"/filled" => HandleFilledAsync(bot, chatId, argument, ct),
 			_ => bot.SendMessage(chatId, "не понял. /help", cancellationToken: ct)
 		};
 
@@ -222,6 +224,23 @@ public sealed class TelegramBotService(
 		await bot.SendMessage(chatId, FormatCandidates(active), cancellationToken: ct);
 	}
 
+	private async Task HandleFilledAsync(
+		ITelegramBotClient bot,
+		long chatId,
+		string? argument,
+		CancellationToken ct)
+	{
+		var limit = 10;
+		if (int.TryParse(argument, out var parsed))
+			limit = Math.Clamp(parsed, 1, 20);
+
+		using var scope = scopeFactory.CreateScope();
+		var candidateRepository = scope.ServiceProvider.GetRequiredService<IProductCandidateRepository>();
+		var candidates = await candidateRepository.GetFilledAsync(limit, ct);
+
+		await bot.SendMessage(chatId, FormatFilled(candidates), cancellationToken: ct);
+	}
+
 	private async Task TrySendMessageAsync(
 		ITelegramBotClient bot,
 		long chatId,
@@ -297,6 +316,64 @@ public sealed class TelegramBotService(
 
 		return builder.ToString().TrimEnd();
 	}
+
+	private static string FormatFilled(IReadOnlyList<ProductCandidateEntity> candidates)
+	{
+		var filled = candidates.Where(x => x.Product is not null).ToList();
+		if (filled.Count == 0)
+			return "Заполненных продуктов пока нет.";
+
+		var builder = new StringBuilder();
+		builder.AppendLine($"Последние заполненные продукты: {filled.Count}");
+		builder.AppendLine();
+
+		var shown = 0;
+		foreach (var candidate in filled)
+		{
+			if (shown >= 10 || builder.Length > 3400)
+				break;
+
+			var product = candidate.Product!;
+			shown++;
+			builder.AppendLine($"{shown}) {candidate.RawName}");
+			builder.AppendLine($"   → {product.DisplayName}");
+			builder.AppendLine(
+				$"   КБЖУ: {FormatNumber(product.Kcal)} / {FormatNumber(product.Protein)} / " +
+				$"{FormatNumber(product.Fat)} / {FormatNumber(product.Carb)} на 100 {UnitSuffix(product.DefaultUnit)}");
+
+			if (!string.IsNullOrWhiteSpace(candidate.SourceUrl))
+				builder.AppendLine($"   Источник: {candidate.SourceUrl}");
+			else
+				builder.AppendLine("   Источник: не сохранён (до аудита)");
+
+			var audit = new List<string>();
+			if (!string.IsNullOrWhiteSpace(candidate.LookupModel))
+				audit.Add($"модель: {candidate.LookupModel}");
+			if (candidate.Confidence.HasValue)
+				audit.Add($"confidence: {candidate.Confidence.Value:0.00}");
+
+			if (audit.Count > 0)
+				builder.AppendLine($"   {string.Join(", ", audit)}");
+
+			builder.AppendLine();
+		}
+
+		return builder.ToString().TrimEnd();
+	}
+
+	private static string FormatNumber(double? value) =>
+		value.HasValue ? value.Value.ToString("0.##", CultureInfo.InvariantCulture) : "—";
+
+	private static string UnitSuffix(Domain.Enums.UnitSizeType unit) =>
+		unit switch
+		{
+			Domain.Enums.UnitSizeType.Gram => "г",
+			Domain.Enums.UnitSizeType.Kilogram => "кг",
+			Domain.Enums.UnitSizeType.Milliliter => "мл",
+			Domain.Enums.UnitSizeType.Liter => "л",
+			Domain.Enums.UnitSizeType.Piece => "шт",
+			_ => "ед."
+		};
 
 	private static string StatusLabel(ProductCandidateStatus status) =>
 		status switch
