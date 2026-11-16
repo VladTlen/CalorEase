@@ -100,22 +100,28 @@
                 <div class="panel-head">
                     <div>
                         <div class="card-label">Динамика</div>
-                        <h2>Купленные калории по дням</h2>
+                        <h2>@(ChartMode == "kcal" ? "Купленные калории по дням" : "Сумма чеков по дням")</h2>
                     </div>
-                    <span class="badge">@data.ElapsedDays дней</span>
+                    <div class="chart-head-actions">
+                        <div class="chart-toggle">
+                            <button class="chart-toggle-button @(ChartMode == "kcal" ? "active" : "")" @onclick="ShowKcal">Калории</button>
+                            <button class="chart-toggle-button @(ChartMode == "price" ? "active" : "")" @onclick="ShowPrice">По цене</button>
+                        </div>
+                        <span class="badge">@data.ElapsedDays дней</span>
+                    </div>
                 </div>
-                @if (data.Daily.All(x => x.Kcal <= 0))
+                @if (!ChartHasData)
                 {
-                    <div class="inline-empty">За этот месяц пока нет данных о калориях.</div>
+                    <div class="inline-empty">За этот месяц пока нет данных для графика.</div>
                 }
                 else
                 {
                     <div class="bar-chart">
                         @foreach (var point in data.Daily)
                         {
-                            <div class="bar-column" title="@point.Date.ToString("dd.MM") · @Format(point.Kcal) ккал">
+                            <div class="bar-column" title="@PointTitle(point)">
                                 <div class="bar-track">
-                                    <div class="bar-fill" style="height:@Css(BarHeight(point.Kcal))px"></div>
+                                    <div class="bar-fill @(ChartMode == "price" ? "bar-fill-price" : "")" style="height:@Css(BarHeight(ChartValue(point)))px"></div>
                                 </div>
                                 <span>@point.Date.Day</span>
                             </div>
@@ -192,6 +198,7 @@
 @code {
     private DashboardData? data;
     private bool loading = true;
+    private string ChartMode { get; set; } = "kcal";
     private string MonthValue { get; set; } = DateTime.Now.ToString("yyyy-MM");
 
     private double AvgKcal => data is null ? 0 : data.Totals.Kcal / Math.Max(1, data.ElapsedDays);
@@ -234,13 +241,28 @@
         }
     }
 
+    private bool ChartHasData =>
+        data is not null && data.Daily.Any(x => ChartValue(x) > 0);
+
+    private double ChartValue(DailyPoint point) =>
+        ChartMode == "price" ? point.Amount : point.Kcal;
+
+    private string PointTitle(DailyPoint point) =>
+        ChartMode == "price"
+            ? $"{point.Date:dd.MM} · {Money(point.Amount)}"
+            : $"{point.Date:dd.MM} · {Format(point.Kcal)} ккал";
+
+    private void ShowKcal() => ChartMode = "kcal";
+    private void ShowPrice() => ChartMode = "price";
+
     private double BarHeight(double value)
     {
-        var max = data?.Daily.Max(x => x.Kcal) ?? 0;
+        var max = data?.Daily.Max(ChartValue) ?? 0;
         return max <= 0 ? 2 : Math.Max(2, value / max * 140);
     }
 
     private static string Format(double value) => value.ToString("N0");
+    private static string Money(double value) => value.ToString("N0") + " ₽";
     private static string Css(double value) =>
         value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     private static double Percent(double value, double target) =>

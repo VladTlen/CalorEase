@@ -55,6 +55,7 @@ public sealed class DashboardService(
 		var daily = Enumerable.Range(0, daysInMonth)
 			.Select(i => monthStart.AddDays(i))
 			.ToDictionary(d => d, _ => 0d);
+		var dailyAmount = daily.Keys.ToDictionary(d => d, _ => 0d);
 		var productTotals = new Dictionary<Guid, TopProduct>();
 		var categoryTotals = new Dictionary<string, double>();
 		var receipts = new HashSet<Guid>();
@@ -64,6 +65,13 @@ public sealed class DashboardService(
 		foreach (var item in items)
 		{
 			receipts.Add(item.ReceiptEntityId);
+			var date = DateOnly.FromDateTime(item.Receipt.PurchaseAt!.Value.ToLocalTime());
+			var dayAmount = item.Sum is > 0
+				? item.Sum.Value / 100.0
+				: (item.Price ?? 0) * (item.Quantity ?? 0) / 100.0;
+			if (dailyAmount.ContainsKey(date))
+				dailyAmount[date] += dayAmount;
+
 			if (item.Product is null)
 			{
 				unmatched++;
@@ -79,7 +87,6 @@ public sealed class DashboardService(
 			totals = Add(totals, item.Product, factor);
 			included++;
 
-			var date = DateOnly.FromDateTime(item.Receipt.PurchaseAt!.Value.ToLocalTime());
 			if (daily.ContainsKey(date))
 				daily[date] += kcal;
 
@@ -137,7 +144,12 @@ public sealed class DashboardService(
 			Totals = totals,
 			PreviousTotals = previous,
 			Targets = ReadTargets(user.Profile),
-			Daily = daily.Select(x => new DailyPoint { Date = x.Key, Kcal = x.Value }).ToList(),
+			Daily = daily.Select(x => new DailyPoint
+			{
+				Date = x.Key,
+				Kcal = x.Value,
+				Amount = dailyAmount.GetValueOrDefault(x.Key)
+			}).ToList(),
 			TopProducts = productTotals.Values.OrderByDescending(x => x.Kcal).Take(10).ToList(),
 			Categories = categories,
 			ReceiptsCount = receipts.Count,

@@ -38,6 +38,8 @@ public sealed class DailyPoint
 {
 	public DateOnly Date { get; init; }
 	public double Kcal { get; init; }
+	/// <summary>Сумма цен позиций чеков за день, в рублях.</summary>
+	public double Amount { get; init; }
 }
 
 public sealed class TopProduct
