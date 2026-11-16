@@ -52,8 +52,10 @@ public sealed class BasketComparison
 	public DateOnly CurrentTo { get; init; }
 	public DateOnly PreviousFrom { get; init; }
 	public DateOnly PreviousTo { get; init; }
-	public double CurrentCost { get; init; }
-	public double PreviousEquivalent { get; init; }
+	/// <summary>
+	/// Медианное изменение цены за единицу по сопоставимым товарам.
+	/// Не зависит от того, купили ли товара больше или меньше.
+	/// </summary>
 	public double ChangePercent { get; init; }
 	public int ComparableProducts { get; init; }
 	public int CurrentProducts { get; init; }

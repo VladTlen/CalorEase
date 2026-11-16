@@ -258,6 +258,10 @@ button { cursor: pointer; }
 .summary-highlight > strong { font-size: 28px; }
 .basket-panel { margin-bottom: 16px; }
 .basket-line { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+.basket-headline { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.basket-headline strong { font-size: 34px; letter-spacing: -.05em; font-weight: 650; }
+.basket-headline span { color: var(--muted); font-size: 12px; }
+.basket-coverage { color: var(--muted); font-size: 12px; margin-left: auto; }
 .basket-line > div:not(.basket-arrow):not(.basket-change) { display: grid; gap: 5px; }
 .basket-line span { color: var(--muted); font-size: 11px; }
 .basket-line strong { font-size: 20px; letter-spacing: -.03em; font-weight: 600; }
@@ -334,6 +338,7 @@ button { cursor: pointer; }
     .hero-grid, .split-grid, .settings-grid, .analytics-two-col { grid-template-columns: 1fr; }
     .analytics-summary { grid-template-columns: 1fr; }
     .basket-change { margin-left: 0; }
+    .basket-coverage { margin-left: 0; }
     .product-select { max-width: 100%; width: 100%; margin-top: 12px; }
     .price-history-stats { gap: 16px; }
     .price-history-row { grid-template-columns: 85px minmax(0, 1fr); }

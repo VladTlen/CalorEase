@@ -53,11 +53,11 @@
             @if (data.Basket is not null)
             {
                 <article class="summary-card summary-highlight">
-                    <div class="card-label">Корзина к прошлому месяцу</div>
+                    <div class="card-label">Цена за единицу к прошлому месяцу</div>
                     <strong class="@(data.Basket.ChangePercent > 0 ? "delta-up" : "delta-down")">
                         @(data.Basket.ChangePercent >= 0 ? "+" : "")@data.Basket.ChangePercent.ToString("0.0")%
                     </strong>
-                    <span>сравнимо: @data.Basket.CoveragePercent.ToString("0")% товаров</span>
+                    <span>медианное изменение · сравнимо @data.Basket.CoveragePercent.ToString("0")%</span>
                 </article>
             }
         </section>
@@ -67,20 +67,21 @@
             <section class="panel basket-panel">
                 <div class="panel-head">
                     <div>
-                        <div class="card-label">Корзина</div>
-                        <h2>Изменение сопоставимой корзины</h2>
+                        <div class="card-label">Цены за единицу</div>
+                        <h2>Изменение цен сопоставимых товаров</h2>
                     </div>
                     <span class="badge">@data.Basket.ComparableProducts из @data.Basket.CurrentProducts товаров</span>
                 </div>
                 <div class="basket-line">
-                    <div><span>Текущий месяц</span><strong>@Money(data.Basket.CurrentCost)</strong></div>
-                    <div class="basket-arrow">→</div>
-                    <div><span>Те же количества по прошлым ценам</span><strong>@Money(data.Basket.PreviousEquivalent)</strong></div>
-                    <div class="basket-change @(data.Basket.ChangePercent > 0 ? "delta-up" : "delta-down")">
-                        @(data.Basket.ChangePercent >= 0 ? "+" : "")@data.Basket.ChangePercent.ToString("0.0")%
+                    <div class="basket-headline">
+                        <strong class="@(data.Basket.ChangePercent > 0 ? "delta-up" : "delta-down")">
+                            @(data.Basket.ChangePercent >= 0 ? "+" : "")@data.Basket.ChangePercent.ToString("0.0")%
+                        </strong>
+                        <span>медианное изменение цены за единицу</span>
                     </div>
+                    <div class="basket-coverage">Сопоставимо: @data.Basket.CoveragePercent.ToString("0")% товаров текущего месяца</div>
                 </div>
-                <p class="muted small">Сравнение только по продуктам, которые были в обоих месяцах и измеряются одинаково.</p>
+                <p class="muted small">Сравниваются цены за кг, литр или штуку, а не суммы покупок. Количество купленного товара в месяце не влияет на результат.</p>
             </section>
         }
 

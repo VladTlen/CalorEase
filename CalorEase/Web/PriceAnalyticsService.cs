@@ -338,24 +338,34 @@ public sealed class PriceAnalyticsService(
 			.ToDictionary(x => x.Key, x => x.ToList());
 
 		var comparable = 0;
-		double currentCost = 0;
-		double previousEquivalent = 0;
+		var priceChanges = new List<double>();
 
 		foreach (var group in currentGroups)
 		{
-			var currentTotal = group.Sum(x => x.Total);
-			currentCost += currentTotal;
 			if (!previousGroups.TryGetValue(group.Key, out var previousItems))
 				continue;
 
-			var previousAverage = previousItems.Average(x => x.UnitPrice);
 			var currentQuantity = group.Sum(x => x.QuantityBase);
-			if (previousAverage <= 0 || currentQuantity <= 0)
+			var previousQuantity = previousItems.Sum(x => x.QuantityBase);
+			if (currentQuantity <= 0 || previousQuantity <= 0)
+				continue;
+
+			// Цена за единицу, а не сумма покупки: количество в месяце не должно искажать сравнение.
+			var currentUnitPrice = group.Sum(x => x.Total) / currentQuantity;
+			var previousUnitPrice = previousItems.Sum(x => x.Total) / previousQuantity;
+			if (currentUnitPrice <= 0 || previousUnitPrice <= 0)
 				continue;
 
 			comparable++;
-			previousEquivalent += previousAverage * currentQuantity;
+			priceChanges.Add((currentUnitPrice - previousUnitPrice) / previousUnitPrice * 100);
 		}
+
+		priceChanges.Sort();
+		var median = priceChanges.Count == 0
+			? 0
+			: priceChanges.Count % 2 == 1
+				? priceChanges[priceChanges.Count / 2]
+				: (priceChanges[priceChanges.Count / 2 - 1] + priceChanges[priceChanges.Count / 2]) / 2;
 
 		return new BasketComparison
 		{
@@ -363,11 +373,7 @@ public sealed class PriceAnalyticsService(
 			CurrentTo = currentTo,
 			PreviousFrom = previousFrom,
 			PreviousTo = previousTo,
-			CurrentCost = currentCost,
-			PreviousEquivalent = previousEquivalent,
-			ChangePercent = previousEquivalent > 0
-				? (currentCost - previousEquivalent) / previousEquivalent * 100
-				: 0,
+			ChangePercent = median,
 			ComparableProducts = comparable,
 			CurrentProducts = currentGroups.Count
 		};
