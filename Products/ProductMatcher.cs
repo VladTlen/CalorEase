@@ -11,6 +11,7 @@ namespace Products;
 public class ProductMatcher : IProductMatcher
 {
 	private const int MinScoreMargin = 8;
+	private const double MinTokenCoverage = 0.60;
 
 	private readonly IProductRepository _productRepository;
 	private readonly IProductNameNormalizer _normalizer;
@@ -103,6 +104,11 @@ public class ProductMatcher : IProductMatcher
 			if (!IsCompatible(inputInfo, entry.Info))
 				continue;
 
+			// Одного сходства по общей категории мало: «яблоки Гренни Смит»
+			// не должно превращаться в «яблоки Голден» только из-за слова «яблоки».
+			if (TokenCoverage(inputInfo.BaseName, entry.Info.BaseName) < MinTokenCoverage)
+				continue;
+
 			var fullScore = Fuzz.TokenSortRatio(inputInfo.Normalized, entry.Info.Normalized);
 			var baseScore = string.IsNullOrWhiteSpace(entry.Info.BaseName)
 				? 0
@@ -182,6 +188,27 @@ public class ProductMatcher : IProductMatcher
 	/// Если параметр известен с обеих сторон и отличается, продукт не подходит.
 	/// Если одна сторона не знает параметр, сравнение по нему не блокируется.
 	/// </summary>
+	private static double TokenCoverage(string inputBaseName, string candidateBaseName)
+	{
+		if (string.IsNullOrWhiteSpace(inputBaseName) || string.IsNullOrWhiteSpace(candidateBaseName))
+			return 0;
+
+		var inputTokens = inputBaseName
+			.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+			.Where(x => x.Length > 1)
+			.Distinct(StringComparer.OrdinalIgnoreCase)
+			.ToList();
+		var candidateTokens = candidateBaseName
+			.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+			.Where(x => x.Length > 1)
+			.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+		if (inputTokens.Count == 0)
+			return 0;
+
+		return (double)inputTokens.Count(candidateTokens.Contains) / inputTokens.Count;
+	}
+
 	private static bool IsCompatible(ProductNameInfo input, ProductNameInfo candidate)
 	{
 		if (input.FatPercent.HasValue && candidate.FatPercent.HasValue &&
