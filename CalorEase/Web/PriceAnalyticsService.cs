@@ -98,7 +98,9 @@ public sealed class PriceAnalyticsService(
 
 		var observations = await LoadObservationsAsync(user.GroupId.Value, from, to, ct);
 		var filtered = observations
-			.Where(x => x.ProductId == productId && x.Dimension == dimension)
+			.Where(x => x.ProductId == productId
+				&& x.Dimension == dimension
+				&& x.UnitPrice >= 1.0)
 			.OrderBy(x => x.PurchaseAt)
 			.ToList();
 
@@ -237,7 +239,10 @@ public sealed class PriceAnalyticsService(
 
 	private static PriceMovement? BuildMovement(IEnumerable<PriceObservation> group)
 	{
-		var ordered = group.OrderBy(x => x.PurchaseAt).ToList();
+		var ordered = group
+			.Where(x => x.UnitPrice >= 1.0)
+			.OrderBy(x => x.PurchaseAt)
+			.ToList();
 		if (ordered.Count < 2)
 			return null;
 
@@ -265,7 +270,9 @@ public sealed class PriceAnalyticsService(
 		IReadOnlyCollection<PriceObservation> observations)
 	{
 		var result = new List<StorePriceComparison>();
-		foreach (var group in observations.GroupBy(x => new { x.ProductId, x.Dimension }))
+		foreach (var group in observations
+			.Where(x => x.UnitPrice >= 1.0)
+			.GroupBy(x => new { x.ProductId, x.Dimension }))
 		{
 			var stores = group
 				.GroupBy(x => x.StoreName)
