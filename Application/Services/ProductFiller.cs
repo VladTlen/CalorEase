@@ -108,6 +108,18 @@ public sealed class ProductFiller(
 				await candidateRepository.SaveChangesAsync(ct);
 				continue;
 			}
+			catch (HttpRequestException ex) when (ex.Message.Contains("429", StringComparison.Ordinal))
+			{
+				candidate.Status = ProductCandidateStatus.Pending;
+				candidate.LastError = Truncate(ex.Message, 2000);
+				candidate.UpdatedAt = DateTime.UtcNow;
+				logger.LogWarning(
+					"ProductFiller: {RawName} отложен из-за 429, повторим позже.",
+					candidate.RawName);
+
+				await candidateRepository.SaveChangesAsync(ct);
+				break;
+			}
 			catch (Exception ex)
 			{
 				candidate.Status = ProductCandidateStatus.Failed;

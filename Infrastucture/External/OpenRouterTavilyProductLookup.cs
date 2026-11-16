@@ -18,7 +18,7 @@ public sealed class OpenRouterTavilyProductLookup(
 	ProductLookupUsage usage,
 	ILogger<OpenRouterTavilyProductLookup> logger) : IProductLookup
 {
-	private const string DefaultModel = "google/gemma-4-31b-it:free";
+	private const string DefaultModel = "openrouter/free";
 	private const string TavilyEndpoint = "https://api.tavily.com/search";
 	private const string OpenRouterEndpoint = "https://openrouter.ai/api/v1/chat/completions";
 
