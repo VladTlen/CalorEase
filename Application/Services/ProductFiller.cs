@@ -1,4 +1,5 @@
 using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces.Repositories;
 using Application.Interfaces.Services;
 using Domain.Entities;
@@ -51,12 +52,7 @@ public sealed class ProductFiller(
 			{
 				var result = await productLookup.FindAsync(candidate.RawName, ct);
 				if (result is null)
-				{
-					candidate.Status = ProductCandidateStatus.NeedsReview;
-					candidate.LastError = "Не удалось получить полные КБЖУ из источника.";
-					await candidateRepository.SaveChangesAsync(ct);
-					continue;
-				}
+					throw new ProductLookupValidationException("Источник не дал пригодный результат.");
 
 				var product = new ProductEntity
 				{
@@ -98,6 +94,19 @@ public sealed class ProductFiller(
 					"ProductFiller: создан продукт {ProductName} для {RawName}.",
 					product.DisplayName,
 					candidate.RawName);
+			}
+			catch (ProductLookupValidationException ex)
+			{
+				candidate.Status = ProductCandidateStatus.NeedsReview;
+				candidate.LastError = Truncate(ex.Message, 2000);
+				candidate.UpdatedAt = DateTime.UtcNow;
+				logger.LogInformation(
+					"ProductFiller: {RawName} отправлен в NeedsReview: {Reason}",
+					candidate.RawName,
+					ex.Message);
+
+				await candidateRepository.SaveChangesAsync(ct);
+				continue;
 			}
 			catch (Exception ex)
 			{

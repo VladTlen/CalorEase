@@ -1,5 +1,7 @@
 using Application.DTOs;
+using Application.Exceptions;
 using Application.Interfaces.Services;
+using Application.Services;
 using Domain.Enums;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
@@ -13,9 +15,10 @@ namespace Infrastucture.External;
 
 public sealed class OpenRouterTavilyProductLookup(
 	HttpClient httpClient,
+	ProductLookupUsage usage,
 	ILogger<OpenRouterTavilyProductLookup> logger) : IProductLookup
 {
-	private const string DefaultModel = "baidu/ernie-5.5-flash-preview:free";
+	private const string DefaultModel = "google/gemma-4-31b-it:free";
 	private const string TavilyEndpoint = "https://api.tavily.com/search";
 	private const string OpenRouterEndpoint = "https://openrouter.ai/api/v1/chat/completions";
 
@@ -29,18 +32,13 @@ public sealed class OpenRouterTavilyProductLookup(
 
 		var sources = await SearchAsync(rawName, tavilyKey, ct);
 		if (sources.Count == 0)
-		{
-			logger.LogInformation("ProductLookup: нет результатов Tavily для {RawName}.", rawName);
-			return null;
-		}
+			throw new ProductLookupValidationException("Tavily не вернул ни одного источника.");
 
 		var content = await AskModelAsync(rawName, sources, model, openRouterKey, ct);
 		var json = ExtractJsonObject(content);
 		if (json is null)
-		{
-			logger.LogWarning("ProductLookup: LLM вернул не JSON для {RawName}.", rawName);
-			return null;
-		}
+			throw new ProductLookupValidationException(
+				$"LLM вернул ответ без JSON: \"{Truncate(content, 300)}\".");
 
 		LlmProduct? data;
 		try
@@ -53,11 +51,10 @@ public sealed class OpenRouterTavilyProductLookup(
 		}
 		catch (JsonException ex)
 		{
-			logger.LogWarning(ex, "ProductLookup: не удалось разобрать JSON для {RawName}.", rawName);
-			return null;
+			throw new ProductLookupValidationException($"LLM вернул невалидный JSON: {ex.Message}");
 		}
 
-		return Validate(rawName, data, sources);
+		return Validate(data);
 	}
 
 	private async Task<List<TavilySource>> SearchAsync(string rawName, string apiKey, CancellationToken ct)
@@ -69,7 +66,16 @@ public sealed class OpenRouterTavilyProductLookup(
 			["search_depth"] = "basic",
 			["max_results"] = 5,
 			["include_answer"] = false,
-			["include_raw_content"] = false
+			["include_raw_content"] = false,
+			["include_domains"] = new[]
+			{
+				"calorizator.ru",
+				"health-diet.ru",
+				"vkusvill.ru",
+				"perekrestok.ru",
+				"auchan.ru",
+				"utkonos.ru"
+			}
 		};
 
 		using var request = new HttpRequestMessage(HttpMethod.Post, TavilyEndpoint)
@@ -77,6 +83,10 @@ public sealed class OpenRouterTavilyProductLookup(
 			Content = JsonContent.Create(body)
 		};
 		request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+
+		usage.RecordTavilyRequest();
+		logger.LogInformation("ProductLookup usage: Tavily={Tavily}, OpenRouter={OpenRouter}.",
+			usage.TavilyRequests, usage.OpenRouterRequests);
 
 		using var response = await httpClient.SendAsync(request, ct);
 		if (!response.IsSuccessStatusCode)
@@ -164,7 +174,8 @@ public sealed class OpenRouterTavilyProductLookup(
 				}
 			},
 			temperature = 0,
-			max_tokens = 700
+			max_tokens = 4000,
+			response_format = new { type = "json_object" }
 		};
 
 		using var request = new HttpRequestMessage(HttpMethod.Post, OpenRouterEndpoint)
@@ -175,29 +186,56 @@ public sealed class OpenRouterTavilyProductLookup(
 		request.Headers.TryAddWithoutValidation("HTTP-Referer", "https://calorease.local");
 		request.Headers.TryAddWithoutValidation("X-Title", "CalorEase");
 
+		usage.RecordOpenRouterRequest();
+		logger.LogInformation("ProductLookup usage: Tavily={Tavily}, OpenRouter={OpenRouter}.",
+			usage.TavilyRequests, usage.OpenRouterRequests);
+
 		using var response = await httpClient.SendAsync(request, ct);
 		var responseText = await response.Content.ReadAsStringAsync(ct);
 		if (!response.IsSuccessStatusCode)
 			throw new HttpRequestException($"OpenRouter вернул {(int)response.StatusCode}: {responseText}");
 
 		using var document = JsonDocument.Parse(responseText);
-		return document.RootElement
+		var message = document.RootElement
 			.GetProperty("choices")[0]
-			.GetProperty("message")
-			.GetProperty("content")
-			.GetString() ?? "";
+			.GetProperty("message");
+
+		var content = message.TryGetProperty("content", out var contentElement)
+			? contentElement.GetString()
+			: null;
+		if (!string.IsNullOrWhiteSpace(content))
+			return content;
+
+		var reasoning = message.TryGetProperty("reasoning", out var reasoningElement)
+			? reasoningElement.GetString()
+			: null;
+		if (!string.IsNullOrWhiteSpace(reasoning))
+		{
+			logger.LogWarning(
+				"OpenRouter вернул пустой content, использую reasoning для {RawName}.",
+				rawName);
+			return reasoning;
+		}
+
+		logger.LogWarning(
+			"OpenRouter вернул пустой content и reasoning для {RawName}: {Body}",
+			rawName,
+			Truncate(responseText, 2000));
+		return "";
 	}
 
-	private static ProductLookupResult? Validate(
-		string rawName,
-		LlmProduct? data,
-		IReadOnlyList<TavilySource> sources)
+	private static ProductLookupResult Validate(LlmProduct? data)
 	{
 		if (data is null || string.IsNullOrWhiteSpace(data.DisplayName))
-			return null;
+			throw new ProductLookupValidationException("LLM не вернул displayName.");
 
-		if (data.Kcal is null || data.Protein is null || data.Fat is null || data.Carb is null)
-			return null;
+		var missing = new List<string>();
+		if (data.Kcal is null) missing.Add("kcal");
+		if (data.Protein is null) missing.Add("protein");
+		if (data.Fat is null) missing.Add("fat");
+		if (data.Carb is null) missing.Add("carb");
+		if (missing.Count > 0)
+			throw new ProductLookupValidationException($"LLM не вернул поля: {string.Join(", ", missing)}.");
 
 		var kcal = data.Kcal.Value;
 		var protein = data.Protein.Value;
@@ -208,27 +246,33 @@ public sealed class OpenRouterTavilyProductLookup(
 			|| protein is < 0 or > 100
 			|| fat is < 0 or > 100
 			|| carb is < 0 or > 100)
-			return null;
+			throw new ProductLookupValidationException(
+				$"КБЖУ вне допустимых границ: {kcal}; {protein}; {fat}; {carb}.");
 
 		if (protein + fat + carb > 100.5)
-			return null;
+			throw new ProductLookupValidationException(
+				$"Сумма БЖУ больше 100 г: {protein + fat + carb:0.##}.");
 
 		var calculatedKcal = 4 * protein + 9 * fat + 4 * carb;
 		if (kcal > 0 && Math.Abs(calculatedKcal - kcal) > Math.Max(30, kcal * 0.35))
-			return null;
+			throw new ProductLookupValidationException(
+				$"КБЖУ не сходится: заявлено {kcal:0.##} ккал, расчёт {calculatedKcal:0.##}.");
 
 		if (!TryParseUnit(data.DefaultUnit, out var unit) || unit == UnitSizeType.None)
-			return null;
+			throw new ProductLookupValidationException(
+				$"Не распознана единица: \"{data.DefaultUnit}\".");
 
 		if (unit == UnitSizeType.Piece && (data.UnitSize is null or <= 0))
-			return null;
+			throw new ProductLookupValidationException("Для Piece не указан unitSize.");
 
 		if (!Uri.TryCreate(data.SourceUrl, UriKind.Absolute, out var sourceUri)
 			|| (sourceUri.Scheme != Uri.UriSchemeHttp && sourceUri.Scheme != Uri.UriSchemeHttps))
-			return null;
+			throw new ProductLookupValidationException(
+				$"Невалидный sourceUrl: \"{data.SourceUrl}\".");
 
 		if (data.Confidence is null or < 0.6)
-			return null;
+			throw new ProductLookupValidationException(
+				$"confidence {data.Confidence?.ToString("0.00", CultureInfo.InvariantCulture) ?? "null"} < 0.60.");
 
 		return new ProductLookupResult
 		{

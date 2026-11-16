@@ -48,6 +48,7 @@ builder.Services.AddScoped<IProductCandidateRepository, ProductCandidateReposito
 builder.Services.AddScoped<IProcessingService, ReceiptProcessingService>();
 builder.Services.AddScoped<IProductCandidateCollector, ProductCandidateCollector>();
 builder.Services.AddScoped<IProductFiller, ProductFiller>();
+builder.Services.AddSingleton<ProductLookupUsage>();
 builder.Services.AddHttpClient<IProductLookup, OpenRouterTavilyProductLookup>(
 	client => client.Timeout = TimeSpan.FromSeconds(90));
 builder.Services.AddSingleton<IPasswordProtector, AesGcmPasswordProtector>();
