@@ -116,17 +116,23 @@
                     </div>
 
                     <div class="price-chart-wrap">
-                        <svg class="price-chart" viewBox="0 0 700 250" role="img" aria-label="График цены продукта">
-                            <line x1="20" y1="220" x2="680" y2="220" class="chart-axis" />
+                        <div class="chart-caption">Цена за единицу: <strong>@history.DimensionLabel</strong> · по датам покупок</div>
+                        <svg class="price-chart" viewBox="0 0 760 290" role="img" aria-label="График цены продукта">
+                            @foreach (var axis in ChartYAxis)
+                            {
+                                <line x1="70" y1="@axis.Y" x2="730" y2="@axis.Y" class="chart-grid" />
+                            }
+                            <line x1="70" y1="230" x2="730" y2="230" class="chart-axis" />
+                            <line x1="70" y1="30" x2="70" y2="230" class="chart-axis" />
                             <polyline points="@ChartPoints" class="price-line" />
                             @foreach (var point in ChartDots)
                             {
-                                <circle cx="@point.X" cy="@point.Y" r="4" class="price-dot">
+                                <circle cx="@point.X" cy="@point.Y" r="4.5" class="price-dot">
                                     <title>@point.Date.ToString("dd.MM.yyyy") · @Money(point.Price)</title>
                                 </circle>
                             }
+                            @((MarkupString)ChartTextMarkup)
                         </svg>
-                        <div class="chart-labels"><span>@history.Observations[0].PurchaseAt.ToString("dd.MM.yy")</span><span>@history.Observations[^1].PurchaseAt.ToString("dd.MM.yy")</span></div>
                     </div>
 
                     <div class="price-history-table">
@@ -273,13 +279,58 @@
             for (var i = 0; i < observations.Count; i++)
             {
                 var x = observations.Count == 1
-                    ? 350
-                    : 20 + i * 660.0 / (observations.Count - 1);
+                    ? 400
+                    : 70 + i * 660.0 / (observations.Count - 1);
                 var y = span <= 0
                     ? 130
-                    : 220 - (observations[i].UnitPrice - min) / span * 180;
+                    : 230 - (observations[i].UnitPrice - min) / span * 200;
                 result.Add(new ChartPoint(x, y, observations[i].PurchaseAt, observations[i].UnitPrice));
             }
+
+            return result;
+        }
+    }
+
+    private IReadOnlyList<ChartAxis> ChartYAxis
+    {
+        get
+        {
+            if (history is null)
+                return [];
+
+            var min = history.MinPrice;
+            var max = history.MaxPrice;
+            var values = max - min <= 0
+                ? new[] { min }
+                : new[] { max, (max + min) / 2, min };
+            return values
+                .Distinct()
+                .Select(value => new ChartAxis(
+                    PriceY(value),
+                    value.ToString("N2") + " ₽"))
+                .ToList();
+        }
+    }
+
+    private IReadOnlyList<ChartDate> ChartDateLabels
+    {
+        get
+        {
+            var dots = ChartDots;
+            if (dots.Count == 0)
+                return [];
+
+            var step = dots.Count > 7 ? 2 : 1;
+            var result = new List<ChartDate>();
+            for (var i = 0; i < dots.Count; i++)
+            {
+                if (i % step != 0 && i != dots.Count - 1)
+                    continue;
+                result.Add(new ChartDate(dots[i].X, dots[i].Date.ToString("dd.MM")));
+            }
+
+            if (result.Count > 1 && result[^1].Label == result[^2].Label)
+                result.RemoveAt(result.Count - 1);
 
             return result;
         }
@@ -288,6 +339,41 @@
     private string ChartPoints => string.Join(
         ' ',
         ChartDots.Select(x => $"{x.X.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)},{x.Y.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}"));
+
+    private string ChartTextMarkup
+    {
+        get
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var axis in ChartYAxis)
+            {
+                sb.Append($"<text x=\"61\" y=\"{axis.Y + 4:0.#}\" class=\"chart-axis-label\" text-anchor=\"end\">{axis.Label}</text>");
+            }
+
+            foreach (var point in ChartDots)
+            {
+                sb.Append($"<text x=\"{point.X:0.#}\" y=\"{point.Y - 10:0.#}\" class=\"chart-price-label\" text-anchor=\"middle\">{point.Price.ToString("N0")} ₽</text>");
+            }
+
+            foreach (var label in ChartDateLabels)
+            {
+                sb.Append($"<text x=\"{label.X:0.#}\" y=\"252\" class=\"chart-date-label\" text-anchor=\"middle\">{label.Label}</text>");
+            }
+
+            return sb.ToString();
+        }
+    }
+
+    private double PriceY(double price)
+    {
+        if (history is null)
+            return 130;
+
+        var span = history.MaxPrice - history.MinPrice;
+        return span <= 0
+            ? 130
+            : 230 - (price - history.MinPrice) / span * 200;
+    }
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -343,4 +429,6 @@
         value.ToString("N2") + " ₽";
 
     private sealed record ChartPoint(double X, double Y, DateTime Date, double Price);
+    private sealed record ChartAxis(double Y, string Label);
+    private sealed record ChartDate(double X, string Label);
 }

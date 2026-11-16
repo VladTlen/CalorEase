@@ -225,29 +225,8 @@ public sealed class PriceAnalyticsService(
 		ProductEntity product,
 		out NormalizedPrice result)
 	{
-		result = default;
-		if (product.UnitSize is > 0)
-		{
-			if (product.DefaultUnit is UnitSizeType.Milliliter or UnitSizeType.Liter)
-			{
-				var liters = quantity * product.UnitSize.Value / 1000.0;
-				if (liters > 0)
-				{
-					result = new NormalizedPrice(PriceDimension.Volume, liters, total / liters, total);
-					return true;
-				}
-			}
-			else
-			{
-				var kg = quantity * product.UnitSize.Value / 1000.0;
-				if (kg > 0)
-				{
-					result = new NormalizedPrice(PriceDimension.Mass, kg, total / kg, total);
-					return true;
-				}
-			}
-		}
-
+		// Штучный товар сравниваем за штуку. Вес/объём упаковки нужен
+		// для КБЖУ, но не должен превращать цену упаковки в цену за кг.
 		result = new NormalizedPrice(PriceDimension.Piece, quantity, total / quantity, total);
 		return true;
 	}

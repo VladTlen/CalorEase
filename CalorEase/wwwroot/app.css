@@ -274,8 +274,14 @@ button { cursor: pointer; }
 .price-history-stats span { color: var(--muted); font-size: 10px; }
 .price-history-stats strong { font-size: 16px; letter-spacing: -.02em; font-weight: 600; }
 .price-chart-wrap { margin: 5px 0 14px; }
-.price-chart { width: 100%; height: 210px; overflow: visible; }
-.chart-axis { stroke: #e4e8e2; stroke-width: 1; }
+.chart-caption { color: var(--muted); font-size: 11px; margin-bottom: 5px; }
+.chart-caption strong { color: var(--ink); font-weight: 600; }
+.price-chart { width: 100%; height: 270px; overflow: visible; }
+.chart-axis { stroke: #cfd7d0; stroke-width: 1; }
+.chart-grid { stroke: #edf0ec; stroke-width: 1; stroke-dasharray: 3 4; }
+.chart-axis-label { fill: #89938c; font-size: 9px; }
+.chart-date-label { fill: #6e7772; font-size: 9px; }
+.chart-price-label { fill: var(--accent); font-size: 9px; font-weight: 650; }
 .price-line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .price-dot { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
 .price-dot:hover { fill: var(--accent); }
