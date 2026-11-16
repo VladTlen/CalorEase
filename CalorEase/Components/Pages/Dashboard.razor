@@ -119,7 +119,7 @@
                     <div class="bar-chart">
                         @foreach (var point in data.Daily)
                         {
-                            <div class="bar-column" title="@PointTitle(point)">
+                            <div class="bar-column" data-tooltip="@PointTitle(point)">
                                 <div class="bar-track">
                                     <div class="bar-fill @(ChartMode == "price" ? "bar-fill-price" : "")" style="height:@Css(BarHeight(ChartValue(point)))px"></div>
                                 </div>

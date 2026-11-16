@@ -194,7 +194,28 @@ button { cursor: pointer; }
 .chart-toggle-button { border: 0; background: transparent; color: var(--muted); border-radius: 6px; padding: 5px 9px; font-size: 10px; font-weight: 600; }
 .chart-toggle-button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(24,33,29,.1); }
 .bar-chart { display: flex; align-items: flex-end; gap: 5px; height: 174px; padding-top: 12px; }
-.bar-column { flex: 1; min-width: 4px; display: flex; flex-direction: column; align-items: center; height: 100%; gap: 7px; }
+.bar-column { position: relative; flex: 1; min-width: 4px; display: flex; flex-direction: column; align-items: center; height: 100%; gap: 7px; }
+.bar-column::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 7px);
+    transform: translateX(-50%) translateY(3px);
+    padding: 6px 9px;
+    border-radius: 7px;
+    background: #1f2b25;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .12s ease, transform .12s ease;
+    box-shadow: 0 5px 16px rgba(24, 33, 29, .18);
+    z-index: 5;
+}
+.bar-column:hover::after, .bar-column:focus-within::after { opacity: 1; transform: translateX(-50%) translateY(0); }
 .bar-track { width: 100%; height: 140px; display: flex; align-items: flex-end; background: transparent; border-radius: 5px; }
 .bar-fill { width: 100%; background: linear-gradient(180deg, #6a9f83, #2f6b4f); border-radius: 5px 5px 2px 2px; min-height: 2px; transition: height .4s ease; }
 .bar-fill-price { background: linear-gradient(180deg, #8aa8bd, #3e6685); }
