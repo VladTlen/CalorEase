@@ -1,0 +1,212 @@
+@page "/products/{Id:guid}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using Application.Services
+@using CalorEase.Components.Shared
+@inject ProductCatalogService Catalog
+@inject PriceAnalyticsService PriceAnalytics
+
+<div class="page product-detail-page">
+    <div class="page-head">
+        <div>
+            <a class="back-link" href="/products">← Все продукты</a>
+            <div class="eyebrow">КАРТОЧКА ПРОДУКТА</div>
+            <h1>@(product?.Name ?? "Продукт")</h1>
+        </div>
+    </div>
+
+    @if (loading)
+    {
+        <div class="skeleton skeleton-list"></div>
+    }
+    else if (product is null)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">◈</div>
+            <h2>Продукт не найден</h2>
+            <a class="btn btn-secondary" href="/products">Вернуться в каталог</a>
+        </div>
+    }
+    else
+    {
+        @if (saved)
+        {
+            <div class="success-banner">Категория сохранена</div>
+        }
+
+        <section class="panel product-info-panel">
+            <div class="product-info-head">
+                <div>
+                    <div class="card-label">Категория</div>
+                    <div class="category-edit">
+                        <select @bind="SelectedCategory">
+                            @foreach (var category in Categories)
+                            {
+                                <option value="@category">@category</option>
+                            }
+                        </select>
+                        <button class="btn btn-secondary btn-small" @onclick="SaveCategory">Сохранить</button>
+                    </div>
+                    <p class="muted small">@(product.IsAutoCategory ? "Категория определена автоматически." : "Категория задана вручную.")</p>
+                </div>
+                <div class="product-badges">
+                    @if (product.IsIgnored)
+                    {
+                        <span class="badge">Игнорируется</span>
+                    }
+                    <span class="badge">@product.PurchaseCount позиций</span>
+                    @if (product.LastPurchaseAt is not null)
+                    {
+                        <span class="badge">последняя @product.LastPurchaseAt.Value.ToString("dd.MM.yyyy")</span>
+                    }
+                </div>
+            </div>
+
+            <div class="product-macro-grid">
+                <div><span>Калории</span><strong>@Format(product.Kcal) <small>ккал / 100</small></strong></div>
+                <div><span>Белки</span><strong>@Format(product.Protein) <small>г / 100</small></strong></div>
+                <div><span>Жиры</span><strong>@Format(product.Fat) <small>г / 100</small></strong></div>
+                <div><span>Углеводы</span><strong>@Format(product.Carb) <small>г / 100</small></strong></div>
+            </div>
+
+            <div class="product-meta">
+                <span>Единица: <strong>@UnitText(product.DefaultUnit, product.UnitSize)</strong></span>
+                @if (product.ShelfLifeDays is not null)
+                {
+                    <span>Срок хранения: <strong>@product.ShelfLifeDays дн.</strong></span>
+                }
+            </div>
+
+            @if (product.NameAliases.Count > 0)
+            {
+                <details class="aliases">
+                    <summary>Варианты названия (@product.NameAliases.Count)</summary>
+                    <div>@string.Join(" · ", product.NameAliases)</div>
+                </details>
+            }
+        </section>
+
+        <section class="panel product-price-panel">
+            <div class="panel-head">
+                <div>
+                    <div class="card-label">Цена</div>
+                    <h2>Динамика цены</h2>
+                </div>
+                @if (histories.Count > 1)
+                {
+                    <select class="product-select" @bind="SelectedDimensionKey" @bind:after="SelectDimensionAsync">
+                        @foreach (var item in histories)
+                        {
+                            <option value="@item.DimensionLabel">@item.DimensionLabel</option>
+                        }
+                    </select>
+                }
+            </div>
+
+            @if (history is null)
+            {
+                <div class="inline-empty">Для этого продукта пока нет истории цен.</div>
+            }
+            else
+            {
+                <div class="price-history-stats">
+                    <div><span>Последняя</span><strong>@Money(history.LastPrice)</strong></div>
+                    <div><span>Минимум</span><strong>@Money(history.MinPrice)</strong></div>
+                    <div><span>Средняя</span><strong>@Money(history.AveragePrice)</strong></div>
+                    <div><span>Максимум</span><strong>@Money(history.MaxPrice)</strong></div>
+                    <div><span>Изменение</span><strong class="@(history.ChangePercent > 0 ? "delta-up" : "delta-down")">@(history.ChangePercent >= 0 ? "+" : "")@history.ChangePercent.ToString("0.0")%</strong></div>
+                </div>
+
+                <PriceHistoryChart History="history" />
+
+                <div class="price-history-table">
+                    @foreach (var item in history.Observations.AsEnumerable().Reverse().Take(10))
+                    {
+                        <div class="price-history-row">
+                            <span>@item.PurchaseAt.ToString("dd.MM.yyyy")</span>
+                            <span>@item.StoreName</span>
+                            <span>@Money(item.UnitPrice) @history.DimensionLabel</span>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private ProductInfo? product;
+    private ProductPriceHistory? history;
+    private List<ProductPriceHistory> histories = [];
+    private string SelectedCategory { get; set; } = "";
+    private string SelectedDimensionKey { get; set; } = "";
+    private bool loading = true;
+    private bool saved;
+
+    private IReadOnlyList<string> Categories => ProductCategoryClassifier.AllCategories;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            product = await Catalog.GetAsync(Id);
+            if (product is null)
+                return;
+
+            SelectedCategory = product.Category;
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            var from = new DateOnly(2000, 1, 1);
+            foreach (var dimension in Enum.GetValues<PriceDimension>())
+            {
+                var item = await PriceAnalytics.GetProductHistoryAsync(Id, dimension, from, today);
+                if (item is not null)
+                    histories.Add(item);
+            }
+
+            if (histories.Count > 0)
+            {
+                history = histories[0];
+                SelectedDimensionKey = history.DimensionLabel;
+            }
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private Task SelectDimensionAsync()
+    {
+        history = histories.FirstOrDefault(x => x.DimensionLabel == SelectedDimensionKey);
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveCategory()
+    {
+        if (product is null)
+            return;
+
+        if (await Catalog.UpdateCategoryAsync(Id, SelectedCategory))
+        {
+            product = await Catalog.GetAsync(Id);
+            saved = true;
+        }
+    }
+
+    private static string Format(double? value) => value is null ? "—" : value.Value.ToString("0.##");
+    private static string Money(double value) => value.ToString("N2") + " ₽";
+
+    private static string UnitText(Domain.Enums.UnitSizeType unit, double? size) =>
+        unit switch
+        {
+            Domain.Enums.UnitSizeType.Gram => size is null ? "на 100 г" : $"{size:0.##} г",
+            Domain.Enums.UnitSizeType.Kilogram => size is null ? "кг" : $"{size:0.##} кг",
+            Domain.Enums.UnitSizeType.Milliliter => size is null ? "на 100 мл" : $"{size:0.##} мл",
+            Domain.Enums.UnitSizeType.Liter => size is null ? "л" : $"{size:0.##} л",
+            Domain.Enums.UnitSizeType.Piece => "шт",
+            _ => "—"
+        };
+}

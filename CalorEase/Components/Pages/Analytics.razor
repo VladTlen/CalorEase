@@ -93,6 +93,10 @@
                         <div class="card-label">История</div>
                         <h2>График цены продукта</h2>
                     </div>
+                    @if (history is not null)
+                    {
+                        <a class="text-link product-card-link" href="@($"/products/{history.ProductId}")">Карточка продукта →</a>
+                    }
                     <select class="product-select" @bind="SelectedProductKey" @bind:after="LoadProductHistoryAsync">
                         @foreach (var option in data.ProductOptions)
                         {

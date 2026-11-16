@@ -1,19 +1,113 @@
 @page "/products"
 @attribute [Authorize]
 @rendermode InteractiveServer
+@using Application.Services
+@inject ProductCatalogService Catalog
 
 <div class="page">
     <div class="page-head">
         <div>
             <div class="eyebrow">КАТАЛОГ</div>
             <h1>Продукты</h1>
-            <p class="muted">Здесь появятся все продукты из ваших чеков, их КБЖУ и история покупок.</p>
+            <p class="muted">Все товары из чеков: КБЖУ, категория, покупки и динамика цен.</p>
+        </div>
+        <div class="head-actions">
+            <span class="badge">@Filtered.Count товаров</span>
         </div>
     </div>
-    <div class="empty-state">
-        <div class="empty-icon">◈</div>
-        <h2>Следующий этап</h2>
-        <p>Карточки продуктов, категории и динамика цен готовятся после запуска Dashboard и чеков.</p>
-        <a class="btn btn-secondary" href="/receipts">Открыть чеки</a>
+
+    <div class="toolbar">
+        <input class="search-input" placeholder="Найти продукт или категорию…" @bind="Search" @bind:event="oninput" />
+        <select @bind="CategoryFilter">
+            <option value="">Все категории</option>
+            @foreach (var category in Categories)
+            {
+                <option value="@category">@category</option>
+            }
+        </select>
+        <label class="check-inline">
+            <input type="checkbox" @bind="OnlyWithPurchases" /> Только с покупками
+        </label>
     </div>
+
+    @if (loading)
+    {
+        <div class="skeleton skeleton-list"></div>
+    }
+    else if (Filtered.Count == 0)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">◈</div>
+            <h2>Ничего не найдено</h2>
+            <p>Измени поиск или сбрось фильтры.</p>
+        </div>
+    }
+    else
+    {
+        <div class="catalog-grid">
+            @foreach (var product in Filtered)
+            {
+                <a class="catalog-card" href="@($"/products/{product.Id}")">
+                    <div class="catalog-card-head">
+                        <span class="category-chip">@product.Category</span>
+                        @if (product.IsAutoCategory)
+                        {
+                            <span class="auto-chip">авто</span>
+                        }
+                    </div>
+                    <h2>@product.Name</h2>
+                    <div class="catalog-macros">
+                        <span>@Format(product.Kcal) ккал</span>
+                        <span>Б @Format(product.Protein)</span>
+                        <span>Ж @Format(product.Fat)</span>
+                        <span>У @Format(product.Carb)</span>
+                    </div>
+                    <div class="catalog-footer">
+                        <span>@UnitText(product.DefaultUnit, product.UnitSize)</span>
+                        <span>@(product.PurchaseCount == 0 ? "нет покупок" : $"{product.PurchaseCount} поз.")</span>
+                    </div>
+                </a>
+            }
+        </div>
+    }
 </div>
+
+@code {
+    private List<ProductListItem> products = [];
+    private bool loading = true;
+    private string Search { get; set; } = "";
+    private string CategoryFilter { get; set; } = "";
+    private bool OnlyWithPurchases { get; set; }
+
+    private IReadOnlyList<string> Categories => ProductCategoryClassifier.AllCategories;
+
+    private List<ProductListItem> Filtered => products
+        .Where(x => string.IsNullOrWhiteSpace(Search)
+            || x.Name.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)
+            || x.Category.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Where(x => string.IsNullOrWhiteSpace(CategoryFilter) || x.Category == CategoryFilter)
+        .Where(x => !OnlyWithPurchases || x.PurchaseCount > 0)
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            products = await Catalog.GetListAsync(null, null, false);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private static string Format(double? value) => value is null ? "—" : value.Value.ToString("0.##");
+    private static string UnitText(Domain.Enums.UnitSizeType unit, double? size) =>
+        unit switch
+        {
+            Domain.Enums.UnitSizeType.Gram => size is null ? "на 100 г" : $"{size:0.##} г",
+            Domain.Enums.UnitSizeType.Milliliter => size is null ? "на 100 мл" : $"{size:0.##} мл",
+            Domain.Enums.UnitSizeType.Piece => "шт",
+            _ => "—"
+        };
+}

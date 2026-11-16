@@ -48,12 +48,13 @@
 - `POST /api/processing/rematch` — re-run matcher on unmatched items.
 
 ## Web UI specifics
-- Blazor Web App is hosted inside the API. Protected pages: `/dashboard`, `/receipts`, `/settings`, `/analytics`; `/products` is a placeholder.
+- Blazor Web App is hosted inside the API. Protected pages: `/dashboard`, `/receipts`, `/settings`, `/analytics`, `/products`, `/products/{id:guid}`.
 - `/analytics` compares only exact product + normalized unit (kg/l/piece), shows movement, spread, store differences and month-over-month basket coverage.
 - Cookie authentication is shared with `/account` and Google OAuth.
 - `UserProfiles` stores weight/height/age/activity/goal and user-editable daily targets.
 - `Receipts.IsDeleted`/`DeletedAt` implement soft delete; `StoreName` is parsed for Pyaterochka receipts.
-- `ProductCategoryClassifier` provides automatic category fallback until manual category editing is available.
+- `ProductCategoryClassifier` provides automatic category fallback; product detail allows manual category editing.
+- `ProductCatalogService` builds the catalog and purchase summaries; product detail combines KBJU, category, price history and store data.
 
 ## Bot specifics
 - Console app, net10.0, Telegram.Bot long polling.

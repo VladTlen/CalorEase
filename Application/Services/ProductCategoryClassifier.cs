@@ -20,6 +20,9 @@ public static class ProductCategoryClassifier
 		("Непродовольственное", ["пакет", "салфет", "бумага", "средств", "корм", "наполнит", "игруш", "порошок", "гель", "шампун"])
 	];
 
+	public static IReadOnlyList<string> AllCategories =>
+		Rules.Select(x => x.Category).Append("Прочее").Distinct().ToList();
+
 	public static string Classify(string name)
 	{
 		var lower = (name ?? "").ToLowerInvariant();
