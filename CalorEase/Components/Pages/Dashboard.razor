@@ -115,7 +115,7 @@
                         {
                             <div class="bar-column" title="@point.Date.ToString("dd.MM") · @Format(point.Kcal) ккал">
                                 <div class="bar-track">
-                                    <div class="bar-fill" style="height:@(BarHeight(point.Kcal))px"></div>
+                                    <div class="bar-fill" style="height:@Css(BarHeight(point.Kcal))px"></div>
                                 </div>
                                 <span>@point.Date.Day</span>
                             </div>
@@ -142,7 +142,7 @@
                         {
                             <div class="category-row">
                                 <div class="category-label"><span>@category.Name</span><span>@Format(category.Share)%</span></div>
-                                <div class="progress-track"><div class="progress-fill" style="width:@category.Share%"></div></div>
+                                <div class="progress-track"><div class="progress-fill" style="width:@Css(category.Share)%"></div></div>
                             </div>
                         }
                     </div>
@@ -241,6 +241,8 @@
     }
 
     private static string Format(double value) => value.ToString("N0");
+    private static string Css(double value) =>
+        value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
     private static double Percent(double value, double target) =>
         target <= 0 ? 0 : Math.Min(100, Math.Round(value / target * 100));
 }
