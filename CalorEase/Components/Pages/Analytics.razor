@@ -84,6 +84,64 @@
             </section>
         }
 
+        @if (data.ProductOptions.Count > 0)
+        {
+            <section class="panel product-history-panel">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-label">История</div>
+                        <h2>График цены продукта</h2>
+                    </div>
+                    <select class="product-select" @bind="SelectedProductKey" @bind:after="LoadProductHistoryAsync">
+                        @foreach (var option in data.ProductOptions)
+                        {
+                            <option value="@ProductKey(option)">@option.ProductName · @option.DimensionLabel</option>
+                        }
+                    </select>
+                </div>
+
+                @if (history is null)
+                {
+                    <div class="inline-empty">Для этого продукта пока нет истории цен.</div>
+                }
+                else
+                {
+                    <div class="price-history-stats">
+                        <div><span>Последняя</span><strong>@Money(history.LastPrice)</strong></div>
+                        <div><span>Минимум</span><strong>@Money(history.MinPrice)</strong></div>
+                        <div><span>Средняя</span><strong>@Money(history.AveragePrice)</strong></div>
+                        <div><span>Максимум</span><strong>@Money(history.MaxPrice)</strong></div>
+                        <div><span>Изменение</span><strong class="@(history.ChangePercent > 0 ? "delta-up" : "delta-down")">@(history.ChangePercent >= 0 ? "+" : "")@history.ChangePercent.ToString("0.0")%</strong></div>
+                    </div>
+
+                    <div class="price-chart-wrap">
+                        <svg class="price-chart" viewBox="0 0 700 250" role="img" aria-label="График цены продукта">
+                            <line x1="20" y1="220" x2="680" y2="220" class="chart-axis" />
+                            <polyline points="@ChartPoints" class="price-line" />
+                            @foreach (var point in ChartDots)
+                            {
+                                <circle cx="@point.X" cy="@point.Y" r="4" class="price-dot">
+                                    <title>@point.Date.ToString("dd.MM.yyyy") · @Money(point.Price)</title>
+                                </circle>
+                            }
+                        </svg>
+                        <div class="chart-labels"><span>@history.Observations[0].PurchaseAt.ToString("dd.MM.yy")</span><span>@history.Observations[^1].PurchaseAt.ToString("dd.MM.yy")</span></div>
+                    </div>
+
+                    <div class="price-history-table">
+                        @foreach (var item in history.Observations.AsEnumerable().Reverse().Take(8))
+                        {
+                            <div class="price-history-row">
+                                <span>@item.PurchaseAt.ToString("dd.MM.yyyy")</span>
+                                <span>@item.StoreName</span>
+                                <span>@Money(item.UnitPrice) @history.DimensionLabel</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        }
+
         <section class="analytics-two-col">
             <article class="panel">
                 <div class="panel-head">
@@ -194,8 +252,41 @@
 
 @code {
     private PriceAnalyticsData? data;
+    private ProductPriceHistory? history;
     private bool loading = true;
     private string Period { get; set; } = "6";
+    private string SelectedProductKey { get; set; } = "";
+
+    private IReadOnlyList<ChartPoint> ChartDots
+    {
+        get
+        {
+            if (history is null || history.Observations.Count == 0)
+                return [];
+
+            var observations = history.Observations;
+            var min = observations.Min(x => x.UnitPrice);
+            var max = observations.Max(x => x.UnitPrice);
+            var span = max - min;
+            var result = new List<ChartPoint>();
+            for (var i = 0; i < observations.Count; i++)
+            {
+                var x = observations.Count == 1
+                    ? 350
+                    : 20 + i * 660.0 / (observations.Count - 1);
+                var y = span <= 0
+                    ? 130
+                    : 220 - (observations[i].UnitPrice - min) / span * 180;
+                result.Add(new ChartPoint(x, y, observations[i].PurchaseAt, observations[i].UnitPrice));
+            }
+
+            return result;
+        }
+    }
+
+    private string ChartPoints => string.Join(
+        ' ',
+        ChartDots.Select(x => $"{x.X.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)},{x.Y.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}"));
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -209,12 +300,20 @@
     {
         loading = true;
         data = null;
+        history = null;
         try
         {
             var today = DateOnly.FromDateTime(DateTime.Now);
             var months = int.TryParse(Period, out var parsed) ? parsed : 6;
             var from = months <= 0 ? new DateOnly(2000, 1, 1) : today.AddMonths(-months).AddDays(1);
             data = await PriceAnalytics.LoadAsync(from, today);
+
+            if (data.ProductOptions.Count > 0)
+            {
+                if (!data.ProductOptions.Any(x => ProductKey(x) == SelectedProductKey))
+                    SelectedProductKey = ProductKey(data.ProductOptions[0]);
+                await LoadProductHistoryAsync();
+            }
         }
         finally
         {
@@ -222,6 +321,25 @@
         }
     }
 
+    private async Task LoadProductHistoryAsync()
+    {
+        if (data is null || string.IsNullOrWhiteSpace(SelectedProductKey))
+            return;
+
+        var parts = SelectedProductKey.Split('|');
+        if (parts.Length != 2
+            || !Guid.TryParse(parts[0], out var productId)
+            || !Enum.TryParse<PriceDimension>(parts[1], out var dimension))
+            return;
+
+        history = await PriceAnalytics.GetProductHistoryAsync(productId, dimension, data.From, data.To);
+    }
+
+    private static string ProductKey(ProductPriceOption option) =>
+        $"{option.ProductId}|{option.Dimension}";
+
     private static string Money(double value) =>
         value.ToString("N2") + " ₽";
+
+    private sealed record ChartPoint(double X, double Y, DateTime Date, double Price);
 }

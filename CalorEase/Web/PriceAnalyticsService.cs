@@ -66,11 +66,60 @@ public sealed class PriceAnalyticsService(
 			To = to,
 			ProductsWithHistory = movements.Count,
 			ObservationsCount = observations.Count,
+			ProductOptions = groups
+				.Select(g => new ProductPriceOption
+				{
+					ProductId = g.Key.ProductId,
+					ProductName = g.First().ProductName,
+					Dimension = g.Key.Dimension,
+					DimensionLabel = DimensionLabel(g.Key.Dimension)
+				})
+				.OrderBy(x => x.ProductName)
+				.ThenBy(x => x.DimensionLabel)
+				.ToList(),
 			Risers = risers,
 			Fallers = fallers,
 			LargestSpread = largestSpread,
 			StoreComparisons = storeComparisons,
 			Basket = basket
+		};
+	}
+
+	public async Task<ProductPriceHistory?> GetProductHistoryAsync(
+		Guid productId,
+		PriceDimension dimension,
+		DateOnly from,
+		DateOnly to,
+		CancellationToken ct = default)
+	{
+		var user = await currentUser.GetUserAsync(ct);
+		if (user?.GroupId is null)
+			return null;
+
+		var observations = await LoadObservationsAsync(user.GroupId.Value, from, to, ct);
+		var filtered = observations
+			.Where(x => x.ProductId == productId && x.Dimension == dimension)
+			.OrderBy(x => x.PurchaseAt)
+			.ToList();
+
+		if (filtered.Count == 0)
+			return null;
+
+		var first = filtered[0];
+		var last = filtered[^1];
+		return new ProductPriceHistory
+		{
+			ProductId = productId,
+			ProductName = last.ProductName,
+			DimensionLabel = DimensionLabel(dimension),
+			Observations = filtered,
+			LastPrice = last.UnitPrice,
+			MinPrice = filtered.Min(x => x.UnitPrice),
+			MaxPrice = filtered.Max(x => x.UnitPrice),
+			AveragePrice = filtered.Average(x => x.UnitPrice),
+			ChangePercent = first.UnitPrice > 0
+				? (last.UnitPrice - first.UnitPrice) / first.UnitPrice * 100
+				: 0
 		};
 	}
 
@@ -214,6 +263,7 @@ public sealed class PriceAnalyticsService(
 		var change = last.UnitPrice - first.UnitPrice;
 		return new PriceMovement
 		{
+			ProductId = last.ProductId,
 			ProductName = last.ProductName,
 			DimensionLabel = DimensionLabel(last.Dimension),
 			FirstPrice = first.UnitPrice,
