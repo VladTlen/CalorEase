@@ -156,6 +156,10 @@ public sealed class PriceAnalyticsService(
 			if (!TryNormalizePrice(item, item.Product, out var observation))
 				continue;
 
+			// Слишком низкие цены обычно означают ошибку распознавания или служебную строку.
+			if (observation.UnitPrice < 1.0)
+				continue;
+
 			result.Add(new PriceObservation
 			{
 				ProductId = item.Product.Id,
@@ -187,7 +191,7 @@ public sealed class PriceAnalyticsService(
 		var total = item.Sum is > 0
 			? item.Sum.Value / 100.0
 			: (item.Price ?? 0) * quantity / 100.0;
-		if (total <= 0)
+		if (total < 1.0)
 			return false;
 
 		var unit = (item.QuantityUnit ?? "").Trim().ToLowerInvariant().TrimEnd('.');
