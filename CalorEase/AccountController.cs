@@ -152,7 +152,7 @@ public sealed class AccountController(
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Google login failed");
-			return Content(Page("Ошибка", $"<p>Не удалось войти: {Html(ex.Message)}</p>"), "text/html");
+			return Content(Page("Ошибка", $"<p>Не удалось войти: {Html(ex.GetBaseException().Message)}</p>"), "text/html");
 		}
 	}
 
@@ -257,7 +257,7 @@ public sealed class AccountController(
 		catch (Exception ex)
 		{
 			logger.LogError(ex, "Google mail connection failed");
-			return Content(Page("Ошибка", $"<p>Не удалось подключить почту: {Html(ex.Message)}</p>"), "text/html");
+			return Content(Page("Ошибка", $"<p>Не удалось подключить почту: {Html(ex.GetBaseException().Message)}</p>"), "text/html");
 		}
 	}
 
@@ -268,8 +268,7 @@ public sealed class AccountController(
 
 		var group = new GroupEntity
 		{
-			Name = "Моя группа",
-			OwnerUserId = user.Id
+			Name = "Моя группа"
 		};
 		db.Groups.Add(group);
 		user.Group = group;

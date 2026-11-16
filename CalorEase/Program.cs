@@ -171,8 +171,7 @@ using (var scope = app.Services.CreateScope())
 		{
 			var group = new GroupEntity
 			{
-				Name = "Моя группа",
-				OwnerUserId = owner.Id
+				Name = "Моя группа"
 			};
 			db.Groups.Add(group);
 			owner.GroupId = group.Id;
