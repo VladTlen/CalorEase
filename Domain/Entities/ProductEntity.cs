@@ -1,4 +1,4 @@
-﻿using Domain.Enums;
+using Domain.Enums;
 
 namespace Domain.Entities;
 
@@ -6,6 +6,7 @@ public class ProductEntity
 {
 	public Guid Id { get; set; }
 	public string DisplayName { get; set; } = "";
+	public string? Category { get; set; }
 	public bool IsIgnored { get; set; }
 	public double? Kcal { get; set; }
 	public double? Protein { get; set; }

@@ -17,8 +17,9 @@ public class ReceiptRepository : IReceiptRepository
 	{
 		return await _db.Receipts
 			.Include(r => r.Items)
-				.ThenInclude(i => i.Product)
-			.ToListAsync(ct);
+                .ThenInclude(i => i.Product)
+            .Where(r => !r.IsDeleted)
+            .ToListAsync(ct);
 	}
 
 	public Task<List<ReceiptEntity>> GetReceiptsForDateAsync(DateOnly date, CancellationToken ct = default) =>
@@ -36,7 +37,7 @@ public class ReceiptRepository : IReceiptRepository
 			.AsNoTracking()
 			.Include(r => r.Items)
 				.ThenInclude(i => i.Product)
-			.Where(r => r.PurchaseAt >= fromDateTime && r.PurchaseAt < toExclusive)
+			.Where(r => !r.IsDeleted && r.PurchaseAt >= fromDateTime && r.PurchaseAt < toExclusive)
 			.OrderBy(r => r.PurchaseAt)
 			.ToListAsync(ct);
 	}
@@ -52,14 +53,14 @@ public class ReceiptRepository : IReceiptRepository
 	{
 		return await _db.ReceiptItems
 			.AsNoTracking()
-			.Where(i => i.ProductId == null)
+			.Where(i => i.ProductId == null && !i.Receipt.IsDeleted)
 			.ToListAsync(ct);
 	}
 
 	public async Task<List<ReceiptItemEntity>> GetUnmatchedItemsForUpdateAsync(CancellationToken ct = default)
 	{
 		return await _db.ReceiptItems
-			.Where(i => i.ProductId == null)
+			.Where(i => i.ProductId == null && !i.Receipt.IsDeleted)
 			.ToListAsync(ct);
 	}
 
@@ -71,14 +72,14 @@ public class ReceiptRepository : IReceiptRepository
 		return await _db.ReceiptItems
 			.AsNoTracking()
 			.Include(i => i.Product)
-			.Where(i => i.Receipt.PurchaseAt >= fromDateTime && i.Receipt.PurchaseAt < toExclusive)
+			.Where(i => !i.Receipt.IsDeleted && i.Receipt.PurchaseAt >= fromDateTime && i.Receipt.PurchaseAt < toExclusive)
 			.ToListAsync(ct);
 	}
 
 	public async Task<List<ReceiptEntity>> GetReceiptsByProductIdAsync(Guid productId, CancellationToken ct = default)
 	{
 		return await _db.Receipts
-			.Where(r => r.PurchaseAt != null && r.Items.Any(i => i.ProductId == productId))
+			.Where(r => !r.IsDeleted && r.PurchaseAt != null && r.Items.Any(i => i.ProductId == productId))
 			.Include(r => r.Items)
 			.ToListAsync(ct);
 	}

@@ -17,6 +17,7 @@ public class ReceiptEntityConfiguration : IEntityTypeConfiguration<ReceiptEntity
 			   .OnDelete(DeleteBehavior.Restrict);
 		builder.Property(x => x.Status).HasConversion<string>();
 		builder.Property(x => x.ErrorMessage).HasMaxLength(500);
+		builder.Property(x => x.StoreName).HasMaxLength(200);
 
 		builder.HasOne(x => x.Message)
 			   .WithMany(x => x.Receipts)
@@ -38,6 +39,9 @@ public class ReceiptEntityConfiguration : IEntityTypeConfiguration<ReceiptEntity
 		builder.Property(x => x.CreatedAt)
 			   .HasConversion(dateTimeConverter)
 			   .HasColumnType("timestamp with time zone");
+		builder.Property(x => x.DeletedAt)
+			   .HasConversion(nullableDateTimeConverter)
+			   .HasColumnType("timestamp with time zone");
 
 		builder.Property(x => x.Status)
 			   .HasConversion<string>()
@@ -45,5 +49,6 @@ public class ReceiptEntityConfiguration : IEntityTypeConfiguration<ReceiptEntity
 
 		builder.HasIndex(x => x.PurchaseAt);
 		builder.HasIndex(x => x.Status);
+		builder.HasIndex(x => x.IsDeleted);
 	}
 }

@@ -47,6 +47,13 @@
 - `POST /api/processing/process` — manual fetch/parse/match trigger.
 - `POST /api/processing/rematch` — re-run matcher on unmatched items.
 
+## Web UI specifics
+- Blazor Web App is hosted inside the API. Protected pages: `/dashboard`, `/receipts`, `/settings`; placeholders: `/products`, `/analytics`.
+- Cookie authentication is shared with `/account` and Google OAuth.
+- `UserProfiles` stores weight/height/age/activity/goal and user-editable daily targets.
+- `Receipts.IsDeleted`/`DeletedAt` implement soft delete; `StoreName` is parsed for Pyaterochka receipts.
+- `ProductCategoryClassifier` provides automatic category fallback until manual category editing is available.
+
 ## Bot specifics
 - Console app, net10.0, Telegram.Bot long polling.
 - Commands: `/start`, `/help`, `/month` (current calendar month, average per elapsed day; inline month buttons), `/last30` (last 30 days, /30), `/weekly` (last 7 days, /7), `/date YYYY-MM-DD` (receipts for the date; no argument — today), `/receipts` (last month from today), `/receipts_calendar [YYYY-MM]` (calendar month), `/unmatched` (unmatched product queue), `/filled [N]` (last filled products with source/model/confidence, default 10). Reports assume purchased = eaten and exclude unmatched/no-KBJU items from the nutrition total.

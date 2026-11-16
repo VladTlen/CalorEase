@@ -1,0 +1,19 @@
+@page "/products"
+@attribute [Authorize]
+@rendermode InteractiveServer
+
+<div class="page">
+    <div class="page-head">
+        <div>
+            <div class="eyebrow">КАТАЛОГ</div>
+            <h1>Продукты</h1>
+            <p class="muted">Здесь появятся все продукты из ваших чеков, их КБЖУ и история покупок.</p>
+        </div>
+    </div>
+    <div class="empty-state">
+        <div class="empty-icon">◈</div>
+        <h2>Следующий этап</h2>
+        <p>Карточки продуктов, категории и динамика цен готовятся после запуска Dashboard и чеков.</p>
+        <a class="btn btn-secondary" href="/receipts">Открыть чеки</a>
+    </div>
+</div>

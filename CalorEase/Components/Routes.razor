@@ -1,0 +1,20 @@
+<Router AppAssembly="typeof(Program).Assembly">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)">
+            <NotAuthorized>
+                <RedirectToLogin />
+            </NotAuthorized>
+        </AuthorizeRouteView>
+    </Found>
+    <NotFound>
+        <LayoutView Layout="typeof(MainLayout)">
+            <div class="page">
+                <div class="empty-state">
+                    <div class="empty-icon">404</div>
+                    <h2>Страница не найдена</h2>
+                    <a class="btn btn-primary" href="/dashboard">На главную</a>
+                </div>
+            </div>
+        </LayoutView>
+    </NotFound>
+</Router>

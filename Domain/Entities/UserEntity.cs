@@ -10,4 +10,5 @@ public class UserEntity
 	public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 	public List<UserEmailAccountAccessEntity> UserEmailAccounts { get; set; } = new();
 	public List<UserLoginEntity> Logins { get; set; } = new();
+	public UserProfileEntity? Profile { get; set; }
 }

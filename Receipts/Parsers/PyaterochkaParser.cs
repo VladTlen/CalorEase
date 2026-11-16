@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.Services;
+using Application.Interfaces.Services;
 using Domain.Entities;
 using Domain.Enums;
 using HtmlAgilityPack;
@@ -20,6 +20,7 @@ public class PyaterochkaParser : IReceiptParser
 		var receipt = new ReceiptEntity
 		{
 			PurchaseAt = ParseDateTime(doc),
+			StoreName = ParseStoreName(doc),
 			Status = ProcessingStatus.Parsed
 		};
 
@@ -37,6 +38,15 @@ public class PyaterochkaParser : IReceiptParser
 		}
 
 		return receipt;
+	}
+
+	private static string? ParseStoreName(HtmlDocument doc)
+	{
+		var text = doc.DocumentNode.InnerText ?? "";
+		if (Regex.IsMatch(text, @"Пят[её]рочка", RegexOptions.IgnoreCase))
+			return "Пятёрочка";
+
+		return null;
 	}
 
 	private DateTime? ParseDateTime(HtmlDocument doc)

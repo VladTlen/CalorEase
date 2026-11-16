@@ -71,6 +71,13 @@ public sealed class AccountController(
 		return Content(Page("CalorEase", body.ToString()), "text/html");
 	}
 
+	[HttpGet("/auth/logout")]
+	public async Task<IActionResult> Logout()
+	{
+		await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+		return Redirect("/account");
+	}
+
 	[HttpGet("/auth/google/login")]
 	public IActionResult Login()
 	{
@@ -147,7 +154,8 @@ public sealed class AccountController(
 				new ClaimsPrincipal(identity),
 				new AuthenticationProperties { IsPersistent = true, ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30) });
 
-			return Redirect("/account");
+			var hasMail = await db.EmailAccounts.AnyAsync(x => x.OwnerUserId == user.Id, ct);
+			return Redirect(hasMail ? "/dashboard" : "/account");
 		}
 		catch (Exception ex)
 		{
@@ -252,7 +260,7 @@ public sealed class AccountController(
 			}
 
 			await db.SaveChangesAsync(ct);
-			return Redirect("/account?mailConnected=1");
+			return Redirect("/dashboard");
 		}
 		catch (Exception ex)
 		{

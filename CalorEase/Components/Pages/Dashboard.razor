@@ -1,0 +1,246 @@
+@page "/"
+@page "/dashboard"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject DashboardService DashboardApi
+@inject NavigationManager Navigation
+
+<div class="page">
+    <div class="page-head">
+        <div>
+            <div class="eyebrow">ОБЗОР ПОКУПОК</div>
+            <h1>Привет, @(data?.UserName ?? "пользователь")</h1>
+            <p class="muted">Смотрим на купленное, а не на съеденное. Цифры — ориентир по вашей корзине.</p>
+        </div>
+        <div class="month-picker">
+            <label for="month">Месяц</label>
+            <input id="month" type="month" value="@MonthValue" @onchange="OnMonthChanged" />
+        </div>
+    </div>
+
+    @if (loading)
+    {
+        <div class="skeleton-grid">
+            <div class="skeleton skeleton-hero"></div>
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+        </div>
+    }
+    else if (data is null)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">◌</div>
+            <h2>Нет данных</h2>
+            <p>Подключите почту, чтобы здесь появилась аналитика покупок.</p>
+            <a class="btn btn-primary" href="/account">Подключить почту</a>
+        </div>
+    }
+    else
+    {
+        <section class="hero-grid">
+            <article class="hero-card">
+                <div class="card-label">Среднее по покупкам в день</div>
+                <div class="hero-value">@Format(AvgKcal)<span>ккал</span></div>
+                <div class="hero-meta">
+                    <span>@data.ElapsedDays из @data.DaysInMonth дней</span>
+                    @if (DeltaPercent is not null)
+                    {
+                        <span class="delta @(DeltaPercent >= 0 ? "delta-up" : "delta-down")">
+                            @(DeltaPercent >= 0 ? "+" : "")@Format(DeltaPercent.Value)% к прошлому месяцу
+                        </span>
+                    }
+                </div>
+                <div class="hero-progress">
+                    <div class="progress-track">
+                        <div class="progress-fill" style="width:@(Percent(AvgKcal, data.Targets.Kcal))%"></div>
+                    </div>
+                    <div class="progress-caption">
+                        <span>Норма @Format(data.Targets.Kcal) ккал</span>
+                        <span>@Format(Percent(AvgKcal, data.Targets.Kcal))%</span>
+                    </div>
+                </div>
+                <div class="hero-note">
+                    Прогноз на месяц: <strong>@Format(ProjectedKcal) ккал</strong>
+                </div>
+            </article>
+
+            <article class="target-card">
+                <div class="card-label">Ваш дневной ориентир</div>
+                <div class="target-row"><span>Калории</span><strong>@Format(data.Targets.Kcal) ккал</strong></div>
+                <div class="target-row"><span>Белки</span><strong>@Format(data.Targets.Protein) г</strong></div>
+                <div class="target-row"><span>Жиры</span><strong>@Format(data.Targets.Fat) г</strong></div>
+                <div class="target-row"><span>Углеводы</span><strong>@Format(data.Targets.Carb) г</strong></div>
+                <a href="/settings" class="text-link">Изменить нормы →</a>
+            </article>
+        </section>
+
+        <section class="macro-grid">
+            <article class="macro-card macro-protein">
+                <div class="macro-head"><span>Белки</span><span class="macro-badge">@Format(AvgProtein) г / день</span></div>
+                <div class="macro-value">@Format(data.Totals.Protein)<small> г за месяц</small></div>
+                <div class="progress-track"><div class="progress-fill" style="width:@(Percent(AvgProtein, data.Targets.Protein))%"></div></div>
+                <div class="progress-caption"><span>Норма @Format(data.Targets.Protein) г</span><span>@Format(Percent(AvgProtein, data.Targets.Protein))%</span></div>
+            </article>
+            <article class="macro-card macro-fat">
+                <div class="macro-head"><span>Жиры</span><span class="macro-badge">@Format(AvgFat) г / день</span></div>
+                <div class="macro-value">@Format(data.Totals.Fat)<small> г за месяц</small></div>
+                <div class="progress-track"><div class="progress-fill" style="width:@(Percent(AvgFat, data.Targets.Fat))%"></div></div>
+                <div class="progress-caption"><span>Норма @Format(data.Targets.Fat) г</span><span>@Format(Percent(AvgFat, data.Targets.Fat))%</span></div>
+            </article>
+            <article class="macro-card macro-carb">
+                <div class="macro-head"><span>Углеводы</span><span class="macro-badge">@Format(AvgCarb) г / день</span></div>
+                <div class="macro-value">@Format(data.Totals.Carb)<small> г за месяц</small></div>
+                <div class="progress-track"><div class="progress-fill" style="width:@(Percent(AvgCarb, data.Targets.Carb))%"></div></div>
+                <div class="progress-caption"><span>Норма @Format(data.Targets.Carb) г</span><span>@Format(Percent(AvgCarb, data.Targets.Carb))%</span></div>
+            </article>
+        </section>
+
+        <section class="split-grid">
+            <article class="panel chart-panel">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-label">Динамика</div>
+                        <h2>Купленные калории по дням</h2>
+                    </div>
+                    <span class="badge">@data.ElapsedDays дней</span>
+                </div>
+                @if (data.Daily.All(x => x.Kcal <= 0))
+                {
+                    <div class="inline-empty">За этот месяц пока нет данных о калориях.</div>
+                }
+                else
+                {
+                    <div class="bar-chart">
+                        @foreach (var point in data.Daily)
+                        {
+                            <div class="bar-column" title="@point.Date.ToString("dd.MM") · @Format(point.Kcal) ккал">
+                                <div class="bar-track">
+                                    <div class="bar-fill" style="height:@(BarHeight(point.Kcal))%"></div>
+                                </div>
+                                <span>@point.Date.Day</span>
+                            </div>
+                        }
+                    </div>
+                }
+            </article>
+
+            <article class="panel categories-panel">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-label">Структура</div>
+                        <h2>Категории</h2>
+                    </div>
+                </div>
+                @if (data.Categories.Count == 0)
+                {
+                    <div class="inline-empty">Категории появятся после добавления чеков.</div>
+                }
+                else
+                {
+                    <div class="category-list">
+                        @foreach (var category in data.Categories.Take(6))
+                        {
+                            <div class="category-row">
+                                <div class="category-label"><span>@category.Name</span><span>@Format(category.Share)%</span></div>
+                                <div class="progress-track"><div class="progress-fill" style="width:@category.Share%"></div></div>
+                            </div>
+                        }
+                    </div>
+                }
+            </article>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <div>
+                    <div class="card-label">Вклад продуктов</div>
+                    <h2>Топ-10 по калориям</h2>
+                </div>
+                <span class="badge">за месяц</span>
+            </div>
+            @if (data.TopProducts.Count == 0)
+            {
+                <div class="inline-empty">Пока нет продуктов с известной калорийностью.</div>
+            }
+            else
+            {
+                <div class="product-table">
+                    @for (var i = 0; i < data.TopProducts.Count; i++)
+                    {
+                        var product = data.TopProducts[i];
+                        <div class="product-row">
+                            <span class="rank">@((i + 1).ToString("00"))</span>
+                            <div class="product-name"><strong>@product.Name</strong><small>@product.Category</small></div>
+                            <div class="product-calories">@Format(product.Kcal) <small>ккал</small></div>
+                            <div class="product-macros">Б @Format(product.Protein) · Ж @Format(product.Fat) · У @Format(product.Carb)</div>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+
+        <div class="data-note">
+            Показано @data.ItemsCount позиций из @data.ReceiptsCount чеков.
+            @if (data.UnmatchedItemsCount > 0)
+            {
+                <span> @data.UnmatchedItemsCount позиций без продукта не вошли в расчёт.</span>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private DashboardData? data;
+    private bool loading = true;
+    private string MonthValue { get; set; } = DateTime.Now.ToString("yyyy-MM");
+
+    private double AvgKcal => data is null ? 0 : data.Totals.Kcal / Math.Max(1, data.ElapsedDays);
+    private double AvgProtein => data is null ? 0 : data.Totals.Protein / Math.Max(1, data.ElapsedDays);
+    private double AvgFat => data is null ? 0 : data.Totals.Fat / Math.Max(1, data.ElapsedDays);
+    private double AvgCarb => data is null ? 0 : data.Totals.Carb / Math.Max(1, data.ElapsedDays);
+    private double ProjectedKcal => AvgKcal * (data?.DaysInMonth ?? 0);
+
+    private double? DeltaPercent
+    {
+        get
+        {
+            if (data is null || data.PreviousTotals.Kcal <= 0)
+                return null;
+            var previousAvg = data.PreviousTotals.Kcal / Math.Max(1, data.DaysInMonth);
+            return previousAvg <= 0 ? null : (AvgKcal - previousAvg) / previousAvg * 100;
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task OnMonthChanged(ChangeEventArgs args)
+    {
+        MonthValue = args.Value?.ToString() ?? MonthValue;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        data = null;
+        try
+        {
+            if (DateOnly.TryParseExact(MonthValue + "-01", "yyyy-MM-dd", out var month))
+                data = await DashboardApi.LoadAsync(month);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private double BarHeight(double value)
+    {
+        var max = data?.Daily.Max(x => x.Kcal) ?? 0;
+        return max <= 0 ? 0 : Math.Max(2, value / max * 100);
+    }
+
+    private static string Format(double value) => value.ToString("N0");
+    private static double Percent(double value, double target) =>
+        target <= 0 ? 0 : Math.Min(100, Math.Round(value / target * 100));
+}

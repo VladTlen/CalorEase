@@ -1,0 +1,62 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <aside class="sidebar">
+        <a class="brand" href="/dashboard">
+            <span class="brand-mark">C</span>
+            <span>
+                <strong>CalorEase</strong>
+                <small>покупки и КБЖУ</small>
+            </span>
+        </a>
+
+        <nav class="nav">
+            <NavLink class="nav-link" href="/dashboard">
+                <span class="nav-icon">◒</span> Главная
+            </NavLink>
+            <NavLink class="nav-link" href="/receipts">
+                <span class="nav-icon">▤</span> Чеки
+            </NavLink>
+            <NavLink class="nav-link" href="/products">
+                <span class="nav-icon">◈</span> Продукты
+            </NavLink>
+            <NavLink class="nav-link" href="/analytics">
+                <span class="nav-icon">◔</span> Аналитика
+            </NavLink>
+            <NavLink class="nav-link" href="/settings">
+                <span class="nav-icon">⚙</span> Настройки
+            </NavLink>
+        </nav>
+
+        <div class="sidebar-footer">
+            <AuthorizeView>
+                <span class="user-email">@context.User.Identity?.Name</span>
+            </AuthorizeView>
+            <a class="logout-link" href="/auth/logout">Выйти</a>
+        </div>
+    </aside>
+
+    <div class="main-shell">
+        <header class="topbar">
+            <div class="topbar-context">
+                <span class="eyebrow">ЛИЧНЫЙ КАБИНЕТ</span>
+                <AuthorizeView>
+                    <strong>@context.User.Identity?.Name</strong>
+                </AuthorizeView>
+            </div>
+            <a class="btn btn-primary btn-small" href="/receipts">+ Чек</a>
+        </header>
+
+        <main class="content">
+            @Body
+        </main>
+
+        <nav class="mobile-nav">
+            <NavLink href="/dashboard"><span>◒</span>Главная</NavLink>
+            <NavLink href="/receipts"><span>▤</span>Чеки</NavLink>
+            <NavLink href="/products"><span>◈</span>Продукты</NavLink>
+            <NavLink href="/analytics"><span>◔</span>Аналитика</NavLink>
+            <NavLink href="/settings"><span>⚙</span>Настройки</NavLink>
+        </nav>
+    </div>
+</div>

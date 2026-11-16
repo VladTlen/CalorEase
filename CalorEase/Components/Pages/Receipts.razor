@@ -1,0 +1,239 @@
+@page "/receipts"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ReceiptsService ReceiptsApi
+
+<div class="page">
+    <div class="page-head">
+        <div>
+            <div class="eyebrow">ИСТОРИЯ</div>
+            <h1>Мои чеки</h1>
+            <p class="muted">Все загруженные покупки, состав и КБЖУ. Неизвестные продукты отмечены отдельно.</p>
+        </div>
+        <div class="head-actions">
+            <label class="month-picker">
+                <span>Месяц</span>
+                <input type="month" value="@MonthValue" @onchange="OnMonthChanged" />
+            </label>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <input class="search-input" placeholder="Поиск по продукту…" @bind="Search" @bind:event="oninput" />
+        <select @bind="StoreFilter">
+            <option value="">Все магазины</option>
+            @foreach (var store in Stores)
+            {
+                <option value="@store">@store</option>
+            }
+        </select>
+        <select @bind="CategoryFilter">
+            <option value="">Все категории</option>
+            @foreach (var category in Categories)
+            {
+                <option value="@category">@category</option>
+            }
+        </select>
+        <label class="check-inline">
+            <input type="checkbox" @bind="IncludeDeleted" @bind:after="LoadAsync" /> Удалённые
+        </label>
+    </div>
+
+    @if (loading)
+    {
+        <div class="skeleton skeleton-list"></div>
+    }
+    else if (Error is not null)
+    {
+        <div class="error-banner">@Error</div>
+    }
+    else if (Filtered.Count == 0)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">▤</div>
+            <h2>Чеков пока нет</h2>
+            <p>Подключите почту — новые чеки появятся здесь автоматически.</p>
+        </div>
+    }
+    else
+    {
+        <div class="receipt-list">
+            @foreach (var receipt in Filtered)
+            {
+                <article class="receipt-card @(receipt.IsDeleted ? "is-deleted" : "")">
+                    <div class="receipt-summary" @onclick="() => Toggle(receipt.Id)">
+                        <div class="receipt-main">
+                            <span class="receipt-date">@receipt.PurchaseAt.ToString("dd MMM yyyy", new System.Globalization.CultureInfo("ru-RU"))</span>
+                            <strong>@receipt.StoreName</strong>
+                            <span class="muted">@receipt.Items.Count поз. · @FormatMoney(receipt.TotalSum)</span>
+                        </div>
+                        <div class="receipt-kcal">
+                            <strong>@Format(receipt.TotalKcal)</strong>
+                            <span>ккал</span>
+                        </div>
+                        <div class="receipt-macros">
+                            <span>Б @Format(receipt.TotalProtein)</span>
+                            <span>Ж @Format(receipt.TotalFat)</span>
+                            <span>У @Format(receipt.TotalCarb)</span>
+                        </div>
+                        <span class="chevron">@(OpenedId == receipt.Id ? "−" : "+")</span>
+                    </div>
+
+                    @if (OpenedId == receipt.Id)
+                    {
+                        <div class="receipt-detail">
+                            <div class="receipt-detail-head">
+                                <span>@receipt.Items.Count позиций</span>
+                                <div class="row-actions">
+                                    @if (receipt.IsDeleted)
+                                    {
+                                        <button class="btn btn-ghost btn-small" @onclick="() => Restore(receipt.Id)">Восстановить</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-danger-ghost btn-small" @onclick="() => Delete(receipt.Id)">Удалить чек</button>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="item-table">
+                                @foreach (var line in receipt.Items)
+                                {
+                                    <div class="item-row">
+                                        <div class="item-name">
+                                            <strong>@line.ProductName</strong>
+                                            <small>@line.RawName</small>
+                                        </div>
+                                        <div class="item-qty">@FormatQty(line.Quantity, line.QuantityUnit)</div>
+                                        <div class="item-price">@FormatMoney(line.Sum)</div>
+                                        <div class="item-kcal">@Format(line.Kcal) <small>ккал</small></div>
+                                        <button class="icon-button" @onclick="() => BeginEdit(line)">✎</button>
+                                    </div>
+
+                                    @if (EditLine?.Id == line.Id)
+                                    {
+                                        <div class="edit-row">
+                                            <input @bind="EditRawName" placeholder="Название" />
+                                            <input @bind="EditQuantity" placeholder="Кол-во" type="number" step="0.001" />
+                                            <input @bind="EditPrice" placeholder="Цена" type="number" step="0.01" />
+                                            <input @bind="EditSum" placeholder="Сумма" type="number" step="0.01" />
+                                            <button class="btn btn-primary btn-small" @onclick="SaveEdit">Сохранить</button>
+                                            <button class="btn btn-ghost btn-small" @onclick="CancelEdit">Отмена</button>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<ReceiptCard> receipts = [];
+    private bool loading = true;
+    private bool IncludeDeleted;
+    private string? Error;
+    private Guid? OpenedId;
+    private string MonthValue { get; set; } = DateTime.Now.ToString("yyyy-MM");
+    private string Search { get; set; } = "";
+    private string StoreFilter { get; set; } = "";
+    private string CategoryFilter { get; set; } = "";
+    private ReceiptLine? EditLine;
+    private string EditRawName = "";
+    private string EditQuantity = "";
+    private string EditPrice = "";
+    private string EditSum = "";
+
+    private List<string> Stores => receipts.Select(x => x.StoreName).Distinct().OrderBy(x => x).ToList();
+    private List<string> Categories => receipts.SelectMany(x => x.Items).Select(x => x.Category).Distinct().OrderBy(x => x).ToList();
+    private List<ReceiptCard> Filtered => receipts.Where(x =>
+        (string.IsNullOrWhiteSpace(Search) || x.Items.Any(i =>
+            i.ProductName.Contains(Search, StringComparison.OrdinalIgnoreCase) ||
+            i.RawName.Contains(Search, StringComparison.OrdinalIgnoreCase))) &&
+        (string.IsNullOrWhiteSpace(StoreFilter) || x.StoreName == StoreFilter) &&
+        (string.IsNullOrWhiteSpace(CategoryFilter) || x.Items.Any(i => i.Category == CategoryFilter)))
+        .ToList();
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task OnMonthChanged(ChangeEventArgs args)
+    {
+        MonthValue = args.Value?.ToString() ?? MonthValue;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        Error = null;
+        try
+        {
+            if (!DateOnly.TryParseExact(MonthValue + "-01", "yyyy-MM-dd", out var month))
+                return;
+            var end = month.AddMonths(1).AddDays(-1);
+            receipts = await ReceiptsApi.LoadAsync(month, end, IncludeDeleted);
+            if (OpenedId is not null && receipts.All(x => x.Id != OpenedId))
+                OpenedId = null;
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void Toggle(Guid id) => OpenedId = OpenedId == id ? null : id;
+
+    private async Task Delete(Guid id)
+    {
+        if (await ReceiptsApi.SoftDeleteAsync(id))
+            await LoadAsync();
+    }
+
+    private async Task Restore(Guid id)
+    {
+        if (await ReceiptsApi.RestoreAsync(id))
+            await LoadAsync();
+    }
+
+    private void BeginEdit(ReceiptLine line)
+    {
+        EditLine = line;
+        EditRawName = line.RawName;
+        EditQuantity = line.Quantity?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        EditPrice = line.Price.HasValue ? (line.Price.Value / 100m).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        EditSum = line.Sum.HasValue ? (line.Sum.Value / 100m).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+    }
+
+    private void CancelEdit() => EditLine = null;
+
+    private async Task SaveEdit()
+    {
+        if (EditLine is null)
+            return;
+
+        var quantity = double.TryParse(EditQuantity.Replace(',', '.'), System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var q) ? q : (double?)null;
+        var price = decimal.TryParse(EditPrice.Replace(',', '.'), System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var p) ? (long?)Math.Round(p * 100) : null;
+        var sum = decimal.TryParse(EditSum.Replace(',', '.'), System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var s) ? (long?)Math.Round(s * 100) : null;
+
+        if (await ReceiptsApi.UpdateItemAsync(EditLine.Id, EditRawName, quantity, price, sum))
+        {
+            EditLine = null;
+            await LoadAsync();
+        }
+    }
+
+    private static string Format(double value) => value.ToString("N0");
+    private static string FormatMoney(long? kopecks) => kopecks is null ? "—" : (kopecks.Value / 100m).ToString("N2") + " ₽";
+    private static string FormatQty(double? value, string? unit) =>
+        value is null ? "—" : $"{value:0.###} {unit}".Trim();
+}

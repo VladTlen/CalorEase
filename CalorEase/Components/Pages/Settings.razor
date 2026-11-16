@@ -1,0 +1,126 @@
+@page "/settings"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject SettingsService SettingsApi
+
+<div class="page settings-page">
+    <div class="page-head">
+        <div>
+            <div class="eyebrow">ПРОФИЛЬ</div>
+            <h1>Настройки КБЖУ</h1>
+            <p class="muted">Ориентиры нужны только для сравнения. Их можно изменить вручную.</p>
+        </div>
+    </div>
+
+    @if (loading)
+    {
+        <div class="skeleton skeleton-list"></div>
+    }
+    else if (profile is null)
+    {
+        <div class="error-banner">Не удалось загрузить профиль.</div>
+    }
+    else
+    {
+        @if (saved)
+        {
+            <div class="success-banner">Сохранено</div>
+        }
+
+        <div class="settings-grid">
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-label">Параметры</div>
+                        <h2>О вас</h2>
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <label class="field"><span>Вес, кг</span><input type="number" step="0.1" @bind="profile.WeightKg" /></label>
+                    <label class="field"><span>Рост, см</span><input type="number" step="0.1" @bind="profile.HeightCm" /></label>
+                    <label class="field"><span>Возраст</span><input type="number" @bind="profile.AgeYears" /></label>
+                    <label class="field">
+                        <span>Активность</span>
+                        <select @bind="profile.ActivityLevel">
+                            <option value="Sedentary">Сидячая</option>
+                            <option value="Light">Небольшая</option>
+                            <option value="Moderate">Средняя</option>
+                            <option value="Active">Высокая</option>
+                            <option value="VeryActive">Очень высокая</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>Цель</span>
+                        <select @bind="profile.Goal">
+                            <option value="Maintain">Поддержание веса</option>
+                            <option value="Lose">Похудение</option>
+                            <option value="Gain">Набор массы</option>
+                        </select>
+                    </label>
+                </div>
+                <button class="btn btn-secondary" @onclick="Suggest">Рассчитать ориентиры</button>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-label">Дневные ориентиры</div>
+                        <h2>Нормы</h2>
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <label class="field"><span>Калории, ккал</span><input type="number" step="10" @bind="profile.TargetKcal" /></label>
+                    <label class="field"><span>Белки, г</span><input type="number" step="1" @bind="profile.TargetProtein" /></label>
+                    <label class="field"><span>Жиры, г</span><input type="number" step="1" @bind="profile.TargetFat" /></label>
+                    <label class="field"><span>Углеводы, г</span><input type="number" step="1" @bind="profile.TargetCarb" /></label>
+                </div>
+                <p class="muted small">Это ориентир, а не медицинская рекомендация. Можно править вручную.</p>
+                <button class="btn btn-primary" @onclick="Save">Сохранить настройки</button>
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    private UserProfileEntity? profile;
+    private bool loading = true;
+    private bool saved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            profile = await SettingsApi.GetOrCreateAsync();
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void Suggest()
+    {
+        if (profile is null)
+            return;
+
+        var suggested = SettingsService.SuggestTargets(
+            profile.WeightKg,
+            profile.HeightCm,
+            profile.AgeYears,
+            profile.ActivityLevel,
+            profile.Goal);
+
+        profile.TargetKcal = suggested.Kcal;
+        profile.TargetProtein = suggested.Protein;
+        profile.TargetFat = suggested.Fat;
+        profile.TargetCarb = suggested.Carb;
+    }
+
+    private async Task Save()
+    {
+        if (profile is null)
+            return;
+        await SettingsApi.SaveAsync(profile);
+        saved = true;
+    }
+}

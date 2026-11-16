@@ -287,6 +287,10 @@ namespace Infrastucture.Migrations
                     b.Property<double?>("Carb")
                         .HasColumnType("double precision");
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("DefaultUnit")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -377,12 +381,18 @@ namespace Infrastucture.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("EmailAccountId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
 
                     b.Property<Guid?>("MessageEntityId")
                         .HasColumnType("uuid");
@@ -395,9 +405,15 @@ namespace Infrastucture.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("StoreName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EmailAccountId");
+
+                    b.HasIndex("IsDeleted");
 
                     b.HasIndex("MessageEntityId");
 
@@ -546,6 +562,60 @@ namespace Infrastucture.Migrations
                     b.ToTable("UserLogins");
                 });
 
+            modelBuilder.Entity("Domain.Entities.UserProfileEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActivityLevel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("AgeYears")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Goal")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<double?>("HeightCm")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("TargetCarb")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("TargetFat")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("TargetKcal")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("TargetProtein")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("WeightKg")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("UserProfiles");
+                });
+
             modelBuilder.Entity("Domain.Entities.EmailAccountEntity", b =>
                 {
                     b.HasOne("Domain.Entities.GroupEntity", "Group")
@@ -686,6 +756,17 @@ namespace Infrastucture.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Domain.Entities.UserProfileEntity", b =>
+                {
+                    b.HasOne("Domain.Entities.UserEntity", "User")
+                        .WithOne("Profile")
+                        .HasForeignKey("Domain.Entities.UserProfileEntity", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("Domain.Entities.EmailAccountEntity", b =>
                 {
                     b.Navigation("Accesses");
@@ -716,6 +797,8 @@ namespace Infrastucture.Migrations
             modelBuilder.Entity("Domain.Entities.UserEntity", b =>
                 {
                     b.Navigation("Logins");
+
+                    b.Navigation("Profile");
 
                     b.Navigation("UserEmailAccounts");
                 });

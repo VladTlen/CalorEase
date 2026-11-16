@@ -87,6 +87,12 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 	});
 builder.Services.AddAuthorization();
 builder.Services.AddHttpClient<GoogleOAuthService>();
+builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<CalorEase.Web.CurrentUserService>();
+builder.Services.AddScoped<CalorEase.Web.DashboardService>();
+builder.Services.AddScoped<CalorEase.Web.ReceiptsService>();
+builder.Services.AddScoped<CalorEase.Web.SettingsService>();
 
 // 9. Swagger (опционально)
 builder.Services.AddEndpointsApiExplorer();
@@ -190,8 +196,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseStaticFiles();
 app.UseAuthentication();
+app.UseAntiforgery();
 app.UseAuthorization();
 app.MapControllers();
+app.MapRazorComponents<CalorEase.Components.App>().AddInteractiveServerRenderMode();
 
 app.Run();
