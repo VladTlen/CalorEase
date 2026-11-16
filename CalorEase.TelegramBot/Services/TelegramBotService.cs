@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Text;
 using Telegram.Bot;
 using Telegram.Bot.Types;
+using Telegram.Bot.Types.ReplyMarkups;
 
 namespace CalorEase.TelegramBot.Services;
 
@@ -19,11 +20,13 @@ public sealed class TelegramBotService(
 	ILogger<TelegramBotService> logger)
 {
 	private const string StartText =
-		"Привет! Я показываю КБЖУ по чекам покупок — это куплено, а не съедено.\n" +
+		"Привет! Я показываю КБЖУ купленных продуктов. Считаем, что всё купленное съедено.\n" +
 		"Нажми /help, чтобы посмотреть доступные команды.";
 
 	private const string HelpText =
-		"/month — КБЖУ за последние 30 дней (по чекам покупок)\n" +
+		"/month — КБЖУ за текущий календарный месяц (среднее в день)\n" +
+		"/last30 — КБЖУ за последние 30 дней (среднее в день)\n" +
+		"/weekly — КБЖУ за последние 7 дней (среднее в день)\n" +
 		"/date YYYY-MM-DD — все чеки за дату (без даты — сегодня)\n" +
 		"/receipts — все чеки за последний месяц (от сегодняшней даты)\n" +
 		"/receipts_calendar [YYYY-MM] — все чеки за календарный месяц\n" +
@@ -31,7 +34,7 @@ public sealed class TelegramBotService(
 		"/filled [N] — последние заполненные продукты (по умолчанию 10)";
 
 	private const string NoDataText =
-		"За последние 30 дней данных нет.\n" +
+		"За выбранный период данных нет.\n" +
 		"Проверьте, что чеки загружены.";
 
 	public async Task RunAsync(CancellationToken ct)
@@ -62,6 +65,12 @@ public sealed class TelegramBotService(
 
 	private async Task HandleUpdateAsync(ITelegramBotClient bot, Update update, CancellationToken ct)
 	{
+		if (update.CallbackQuery is { } callback)
+		{
+			await HandleCallbackQueryAsync(bot, callback, ct);
+			return;
+		}
+
 		var message = update.Message;
 		if (message?.Text is null || string.IsNullOrWhiteSpace(message.Text))
 			return;
@@ -98,7 +107,9 @@ public sealed class TelegramBotService(
 		{
 			"/start" => bot.SendMessage(chatId, StartText, cancellationToken: ct),
 			"/help" => bot.SendMessage(chatId, HelpText, cancellationToken: ct),
-			"/month" => HandleMonthAsync(bot, chatId, ct),
+			"/month" => HandleMonthAsync(bot, chatId, argument, ct),
+			"/last30" => HandleLast30Async(bot, chatId, ct),
+			"/weekly" => HandleWeeklyAsync(bot, chatId, ct),
 			"/date" => HandleDateAsync(bot, chatId, argument, ct),
 			"/receipts" => HandleReceiptsAsync(bot, chatId, ct),
 			"/receipts_calendar" => HandleCalendarReceiptsAsync(bot, chatId, argument, ct),
@@ -107,20 +118,155 @@ public sealed class TelegramBotService(
 			_ => bot.SendMessage(chatId, "не понял. /help", cancellationToken: ct)
 		};
 
-	private async Task HandleMonthAsync(ITelegramBotClient bot, long chatId, CancellationToken ct)
+	private async Task HandleMonthAsync(
+		ITelegramBotClient bot,
+		long chatId,
+		string? argument,
+		CancellationToken ct)
 	{
 		var today = DateOnly.FromDateTime(DateTime.Now);
-		var from = today.AddDays(-29);
+		var year = today.Year;
+		var month = today.Month;
 
+		if (!string.IsNullOrWhiteSpace(argument) && !TryParseMonth(argument, out year, out month))
+		{
+			await bot.SendMessage(chatId, "Укажите месяц в формате YYYY-MM, например: /month 2026-10", cancellationToken: ct);
+			return;
+		}
+
+		var (from, to) = GetMonthPeriod(year, month, today);
+		await SendPeriodReportAsync(bot, chatId, from, to, $"{MonthName(year, month)} {year}", true, ct);
+	}
+
+	private async Task HandleLast30Async(ITelegramBotClient bot, long chatId, CancellationToken ct)
+	{
+		var today = DateOnly.FromDateTime(DateTime.Now);
+		await SendPeriodReportAsync(bot, chatId, today.AddDays(-29), today, "последние 30 дней", false, ct);
+	}
+
+	private async Task HandleWeeklyAsync(ITelegramBotClient bot, long chatId, CancellationToken ct)
+	{
+		var today = DateOnly.FromDateTime(DateTime.Now);
+		await SendPeriodReportAsync(bot, chatId, today.AddDays(-6), today, "последние 7 дней", false, ct);
+	}
+
+	private async Task SendPeriodReportAsync(
+		ITelegramBotClient bot,
+		long chatId,
+		DateOnly from,
+		DateOnly to,
+		string title,
+		bool withMonthKeyboard,
+		CancellationToken ct)
+	{
 		using var scope = scopeFactory.CreateScope();
 		var reportService = scope.ServiceProvider.GetRequiredService<INutritionReportService>();
-		var summary = await reportService.GetMonthlyNutritionAsync(from, today, ct);
+		var summary = await reportService.GetNutritionAsync(from, to, ct);
+		var text = FormatPeriod(summary, title);
 
-		var text = summary.ItemsCount == 0
-			? NoDataText
-			: FormatMonthly(summary);
+		if (withMonthKeyboard)
+		{
+			await bot.SendMessage(
+				chatId,
+				text,
+				replyMarkup: BuildMonthKeyboard(DateOnly.FromDateTime(DateTime.Now)),
+				cancellationToken: ct);
+			return;
+		}
 
 		await bot.SendMessage(chatId, text, cancellationToken: ct);
+	}
+
+	private async Task HandleCallbackQueryAsync(
+		ITelegramBotClient bot,
+		CallbackQuery callback,
+		CancellationToken ct)
+	{
+		var chatId = callback.Message?.Chat.Id;
+		if (chatId is null)
+			return;
+
+		if (!options.AllowedChatIds.Contains(chatId.Value))
+		{
+			await bot.AnswerCallbackQuery(callback.Id, "Нет доступа", cancellationToken: ct);
+			return;
+		}
+
+		if (callback.Data is { } data && data.StartsWith("month:", StringComparison.Ordinal))
+		{
+			if (DateTime.TryParseExact(
+					data["month:".Length..],
+					"yyyy-MM",
+					CultureInfo.InvariantCulture,
+					DateTimeStyles.None,
+					out var parsed))
+			{
+				var today = DateOnly.FromDateTime(DateTime.Now);
+				var (from, to) = GetMonthPeriod(parsed.Year, parsed.Month, today);
+				await SendPeriodReportAsync(
+					bot,
+					chatId.Value,
+					from,
+					to,
+					$"{MonthName(parsed.Year, parsed.Month)} {parsed.Year}",
+					true,
+					ct);
+				await bot.AnswerCallbackQuery(callback.Id, cancellationToken: ct);
+				return;
+			}
+		}
+
+		await bot.AnswerCallbackQuery(callback.Id, "Не понял выбор", cancellationToken: ct);
+	}
+
+	private static (DateOnly From, DateOnly To) GetMonthPeriod(int year, int month, DateOnly today)
+	{
+		var first = new DateOnly(year, month, 1);
+		var last = first.AddMonths(1).AddDays(-1);
+		var isCurrentMonth = year == today.Year && month == today.Month;
+		return (first, isCurrentMonth ? today : last);
+	}
+
+	private static bool TryParseMonth(string value, out int year, out int month)
+	{
+		year = 0;
+		month = 0;
+		if (!DateTime.TryParseExact(
+				value.Trim(),
+				"yyyy-MM",
+				CultureInfo.InvariantCulture,
+				DateTimeStyles.None,
+				out var parsed))
+			return false;
+
+		year = parsed.Year;
+		month = parsed.Month;
+		return true;
+	}
+
+	private static string MonthName(int year, int month)
+	{
+		var name = CultureInfo.GetCultureInfo("ru-RU").DateTimeFormat.GetMonthName(month);
+		return char.ToUpper(name[0], CultureInfo.GetCultureInfo("ru-RU")) + name[1..];
+	}
+
+	private static InlineKeyboardMarkup BuildMonthKeyboard(DateOnly today)
+	{
+		var buttons = new List<InlineKeyboardButton>();
+		for (var i = 0; i < 6; i++)
+		{
+			var month = today.AddMonths(-i);
+			buttons.Add(InlineKeyboardButton.WithCallbackData(
+				$"{MonthName(month.Year, month.Month)} {month.Year}",
+				$"month:{month:yyyy-MM}"));
+		}
+
+		var rows = buttons
+			.Chunk(3)
+			.Select(row => row.ToArray())
+			.ToArray();
+
+		return new InlineKeyboardMarkup(rows);
 	}
 
 	private async Task HandleDateAsync(
@@ -445,22 +591,41 @@ public sealed class TelegramBotService(
 			? (kopecks.Value / 100m).ToString("0.00", CultureInfo.InvariantCulture) + " ₽"
 			: "—";
 
-	private static string FormatMonthly(MonthlyNutritionDto summary)
+	private static string FormatPeriod(MonthlyNutritionDto summary, string title)
 	{
-		var averageKcal = summary.Days > 0 ? summary.Kcal / summary.Days : 0;
-		var averageProtein = summary.Days > 0 ? summary.Protein / summary.Days : 0;
-		var averageFat = summary.Days > 0 ? summary.Fat / summary.Days : 0;
-		var averageCarb = summary.Days > 0 ? summary.Carb / summary.Days : 0;
+		var days = Math.Max(1, summary.Days);
+		var averageKcal = summary.Kcal / days;
+		var averageProtein = summary.Protein / days;
+		var averageFat = summary.Fat / days;
+		var averageCarb = summary.Carb / days;
 
-		return string.Join('\n', new[]
+		var builder = new StringBuilder();
+		builder.AppendLine($"{title} · {summary.From:dd.MM.yyyy} — {summary.To:dd.MM.yyyy}");
+		builder.AppendLine($"Среднее в день ({days} дн.):");
+		builder.AppendLine($"  Калории: {averageKcal:F0} ккал");
+		builder.AppendLine($"  Белки:   {averageProtein:F0} г");
+		builder.AppendLine($"  Жиры:    {averageFat:F0} г");
+		builder.AppendLine($"  Углеводы:{averageCarb:F0} г");
+		builder.AppendLine();
+		builder.AppendLine(
+			$"Всего: {summary.Kcal:F0} ккал, Б {summary.Protein:F0} / Ж {summary.Fat:F0} / У {summary.Carb:F0} г");
+
+		if (summary.TotalItemsCount == 0)
 		{
-			$"КБЖУ за последние 30 дней ({summary.From:yyyy-MM-dd} … {summary.To:yyyy-MM-dd})",
-			$"Источник: {summary.SourceLabel}",
-			$"Калории: {summary.Kcal,6:F0} ккал  (в среднем {averageKcal:F0}/день)",
-			$"Белки:   {summary.Protein,6:F0} г     ({averageProtein:F0}/день)",
-			$"Жиры:    {summary.Fat,6:F0} г     ({averageFat:F0}/день)",
-			$"Углеводы:{summary.Carb,6:F0} г     ({averageCarb:F0}/день)",
-			$"Записей: {summary.ItemsCount}"
-		});
+			builder.AppendLine();
+			builder.AppendLine(NoDataText);
+			return builder.ToString().TrimEnd();
+		}
+
+		builder.AppendLine(
+			$"Чеков: {summary.ReceiptsCount}; позиций в расчёте: {summary.ItemsCount}; не вошло: {summary.ExcludedItemsCount}");
+		if (summary.UnmatchedItemsCount > 0 || summary.NoKbjuItemsCount > 0)
+		{
+			builder.AppendLine(
+				$"  без продукта: {summary.UnmatchedItemsCount}; без КБЖУ: {summary.NoKbjuItemsCount}");
+		}
+
+		builder.AppendLine($"Источник: {summary.SourceLabel}");
+		return builder.ToString().TrimEnd();
 	}
 }

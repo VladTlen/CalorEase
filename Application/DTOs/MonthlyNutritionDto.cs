@@ -11,4 +11,9 @@ public class MonthlyNutritionDto
 	public double Fat { get; set; }
 	public double Carb { get; set; }
 	public int ItemsCount { get; set; }
+	public int ReceiptsCount { get; set; }
+	public int TotalItemsCount { get; set; }
+	public int UnmatchedItemsCount { get; set; }
+	public int NoKbjuItemsCount { get; set; }
+	public int ExcludedItemsCount => TotalItemsCount - ItemsCount;
 }

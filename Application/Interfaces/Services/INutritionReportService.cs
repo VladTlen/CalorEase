@@ -8,4 +8,9 @@ public interface INutritionReportService
 		DateOnly from,
 		DateOnly to,
 		CancellationToken ct = default);
+
+	Task<MonthlyNutritionDto> GetNutritionAsync(
+		DateOnly from,
+		DateOnly to,
+		CancellationToken ct = default);
 }

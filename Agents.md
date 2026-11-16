@@ -46,7 +46,7 @@
 
 ## Bot specifics
 - Console app, net10.0, Telegram.Bot long polling.
-- Commands: `/start`, `/help`, `/month` (receipts only, not Consumption), `/date YYYY-MM-DD` (receipts for the date; no argument — today), `/receipts` (last month from today), `/receipts_calendar [YYYY-MM]` (calendar month), `/unmatched` (unmatched product queue), `/filled [N]` (last filled products with source/model/confidence, default 10). `/month` source label is hardcoded: "чеки покупок (куплено, не съедено)".
+- Commands: `/start`, `/help`, `/month` (current calendar month, average per elapsed day; inline month buttons), `/last30` (last 30 days, /30), `/weekly` (last 7 days, /7), `/date YYYY-MM-DD` (receipts for the date; no argument — today), `/receipts` (last month from today), `/receipts_calendar [YYYY-MM]` (calendar month), `/unmatched` (unmatched product queue), `/filled [N]` (last filled products with source/model/confidence, default 10). Reports assume purchased = eaten and exclude unmatched/no-KBJU items from the nutrition total.
 - Empty `TELEGRAM_ALLOWED_CHAT_IDS` = bot stays silent by design (warn in log is not a bug).
 
 ## Known traps (ask before fixing inline)
