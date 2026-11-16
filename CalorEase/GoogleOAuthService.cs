@@ -9,7 +9,7 @@ public sealed class GoogleOAuthService(HttpClient httpClient)
 	public const string LoginCallbackPath = "/auth/google/callback";
 	public const string MailCallbackPath = "/auth/google/mail/callback";
 	public const string LoginScope = "openid email profile";
-	public const string MailScope = "openid email profile https://mail.google.com/";
+	public const string MailScope = "openid email profile https://www.googleapis.com/auth/gmail.readonly";
 
 	public string ClientId =>
 		Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID")
