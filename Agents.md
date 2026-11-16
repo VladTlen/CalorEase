@@ -39,6 +39,7 @@
 - `ProductCandidateCollectorWorker` runs every 10 minutes by default and fills `ProductCandidates` from `ReceiptItems` with `ProductId = null`.
 - Non-food names are filtered by `IProductFoodFilter`; existing non-food candidates are set to `Ignored` and hidden from `/unmatched`.
 - `ProductFillerWorker` runs every 10 minutes by default, uses OpenRouter + Tavily, and auto-creates `Product` only when all four macros and the unit are complete; `0` is valid, `null` means `NeedsReview`. Filled candidates store `SourceUrl`, `LookupModel`, `Confidence`, and `FilledAt` for audit.
+- `ProductMatcher` checks exact alias → exact base name without package size/fat → fuzzy match with mandatory fat/package compatibility and score margin. Ambiguous or conflicting matches return no match; the item goes to the Filler/NeedsReview path instead of being linked to a lookalike.
 - `GET /api/sync/status` → `{ lastFetchAt, lastErrorAt, lastErrorMessage, totalFetches, failedFetches, isStale }` (backed by `SyncState` singleton).
 - `POST /api/processing/process` — manual fetch/parse/match trigger.
 - `POST /api/processing/rematch` — re-run matcher on unmatched items.

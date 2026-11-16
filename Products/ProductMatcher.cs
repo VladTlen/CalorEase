@@ -10,12 +10,15 @@ namespace Products;
 
 public class ProductMatcher : IProductMatcher
 {
+	private const int MinScoreMargin = 8;
+
 	private readonly IProductRepository _productRepository;
 	private readonly IProductNameNormalizer _normalizer;
 	private readonly int _minSimilarity;
 	private readonly ILogger<ProductMatcher>? _logger;
 
-	private readonly ConcurrentDictionary<string, ProductEntity> _index = new(StringComparer.OrdinalIgnoreCase);
+	private readonly ConcurrentDictionary<string, List<IndexedProduct>> _byAlias = new(StringComparer.OrdinalIgnoreCase);
+	private readonly ConcurrentDictionary<string, List<IndexedProduct>> _byBaseName = new(StringComparer.OrdinalIgnoreCase);
 	private readonly SemaphoreSlim _lock = new(1, 1);
 	private bool _initialized;
 
@@ -32,8 +35,15 @@ public class ProductMatcher : IProductMatcher
 	}
 
 	/// <summary>
-	/// Выполняет матчинг входной строки с продуктами.
-	/// Сначала точное совпадение по нормализованному имени, затем нечёткое.
+	/// Матчит название из чека с продуктом.
+	///
+	/// Порядок:
+	/// 1. Точное совпадение полного нормализованного названия/алиаса.
+	/// 2. Точное совпадение базового названия без веса/жирности.
+	/// 3. Нечёткое сходство с обязательной проверкой жирности и фасовки.
+	///
+	/// Если кандидатов несколько или лучший результат слишком близок ко второму,
+	/// матч не выдаётся: лучше отправить позицию в NeedsReview, чем привязать не тот продукт.
 	/// </summary>
 	public async Task<ProductMatchResult> MatchAsync(string input, CancellationToken ct = default)
 	{
@@ -46,95 +56,193 @@ public class ProductMatcher : IProductMatcher
 		if (string.IsNullOrWhiteSpace(normalizedInput))
 			return new ProductMatchResult { Score = 0 };
 
-		// 1. Точное совпадение
-		if (_index.TryGetValue(normalizedInput, out var exactProduct))
+		var inputInfo = ProductNameParser.Parse(normalizedInput);
+
+		// 1. Полное имя/алиас.
+		var exactCandidates = GetCompatibleCandidates(_byAlias, inputInfo.Normalized, inputInfo);
+		if (exactCandidates.Count > 0)
 		{
-			return new ProductMatchResult
-			{
-				ProductId = exactProduct.Id,
-				BestMatch = exactProduct.DisplayName,
-				Score = 100,
-				ShelfLifeDays = exactProduct.ShelfLifeDays
-			};
+			var exactMatch = SelectSingleProduct(exactCandidates, inputInfo);
+			if (exactMatch is not null)
+				return ToResult(exactMatch, score: 100);
+
+			// Одно и то же полное имя у нескольких продуктов — не угадываем.
+			return new ProductMatchResult { Score = 0 };
+		}
+		else if (_byAlias.ContainsKey(inputInfo.Normalized))
+		{
+			// Такое имя есть, но это другой объём/жирность. Не подменяем его похожим продуктом.
+			return new ProductMatchResult { Score = 0 };
 		}
 
-		// 2. Нечёткое совпадение (если индекс не пуст)
-		if (_index.IsEmpty)
+		// 2. Базовое имя без размера упаковки и жирности.
+		var baseCandidates = string.IsNullOrWhiteSpace(inputInfo.BaseName)
+			? new List<IndexedProduct>()
+			: GetCompatibleCandidates(_byBaseName, inputInfo.BaseName, inputInfo);
+
+		if (baseCandidates.Count > 0)
+		{
+			var baseMatch = SelectSingleProduct(baseCandidates, inputInfo);
+			if (baseMatch is not null)
+				return ToResult(baseMatch, score: 96);
+
+			// Базовое имя есть у нескольких продуктов, а различитель не даёт одного ответа.
+			return new ProductMatchResult { Score = 0 };
+		}
+		else if (!string.IsNullOrWhiteSpace(inputInfo.BaseName)
+				 && _byBaseName.ContainsKey(inputInfo.BaseName))
+		{
+			// Базовое имя найдено, но все варианты отличаются по фасовке/жирности.
+			return new ProductMatchResult { Score = 0 };
+		}
+
+		// 3. Нечёткий fallback только среди структурно совместимых продуктов.
+		var scored = new Dictionary<Guid, (IndexedProduct Entry, int Score)>();
+		foreach (var entry in GetAllIndexedProducts())
+		{
+			if (!IsCompatible(inputInfo, entry.Info))
+				continue;
+
+			var fullScore = Fuzz.TokenSortRatio(inputInfo.Normalized, entry.Info.Normalized);
+			var baseScore = string.IsNullOrWhiteSpace(entry.Info.BaseName)
+				? 0
+				: Fuzz.TokenSortRatio(inputInfo.BaseName, entry.Info.BaseName);
+			var score = Math.Max(fullScore, baseScore);
+
+			if (score < _minSimilarity)
+				continue;
+
+			if (!scored.TryGetValue(entry.Product.Id, out var current) || score > current.Score)
+				scored[entry.Product.Id] = (entry, score);
+		}
+
+		if (scored.Count == 0)
 			return new ProductMatchResult { Score = 0 };
 
-		// Вычисляем лучший результат среди всех ключей
-		ProductEntity? bestProduct = null;
-		var bestScore = int.MinValue;
+		var ranked = scored.Values
+			.OrderByDescending(x => x.Score)
+			.ThenBy(x => x.Entry.Product.DisplayName)
+			.ToList();
 
-		foreach (var kvp in _index)
+		var best = ranked[0];
+		if (best.Score < _minSimilarity)
+			return new ProductMatchResult { Score = 0 };
+
+		// Если два разных продукта почти одинаковы — не угадываем.
+		if (ranked.Count > 1 && best.Score - ranked[1].Score < MinScoreMargin)
 		{
-			var score = Fuzz.TokenSortRatio(normalizedInput, kvp.Key);
-			if (score > bestScore)
-			{
-				bestScore = score;
-				bestProduct = kvp.Value;
-			}
+			_logger?.LogInformation(
+				"Матчинг '{Input}' неоднозначен: '{First}'={FirstScore}, '{Second}'={SecondScore}",
+				input, best.Entry.Product.DisplayName, best.Score, ranked[1].Entry.Product.DisplayName, ranked[1].Score);
+			return new ProductMatchResult { Score = 0 };
 		}
 
-		if (bestProduct != null && bestScore >= _minSimilarity)
-		{
-			return new ProductMatchResult
-			{
-				ProductId = bestProduct.Id,
-				BestMatch = bestProduct.DisplayName,
-				Score = bestScore,
-				ShelfLifeDays = bestProduct.ShelfLifeDays
-			};
-		}
+		return ToResult(best.Entry, best.Score);
+	}
 
-		return new ProductMatchResult { Score = 0 };
+	private static ProductMatchResult ToResult(IndexedProduct entry, int score) =>
+		new()
+		{
+			ProductId = entry.Product.Id,
+			BestMatch = entry.Product.DisplayName,
+			Score = score,
+			ShelfLifeDays = entry.Product.ShelfLifeDays
+		};
+
+	private static IndexedProduct? SelectSingleProduct(
+		IReadOnlyList<IndexedProduct> candidates,
+		ProductNameInfo input)
+	{
+		var uniqueProducts = candidates
+			.Where(x => IsCompatible(input, x.Info))
+			.GroupBy(x => x.Product.Id)
+			.Select(g => g.First())
+			.ToList();
+
+		return uniqueProducts.Count == 1 ? uniqueProducts[0] : null;
+	}
+
+	private static List<IndexedProduct> GetCompatibleCandidates(
+		ConcurrentDictionary<string, List<IndexedProduct>> index,
+		string key,
+		ProductNameInfo input)
+	{
+		if (string.IsNullOrWhiteSpace(key) || !index.TryGetValue(key, out var candidates))
+			return new List<IndexedProduct>();
+
+		return candidates
+			.Where(x => IsCompatible(input, x.Info))
+			.GroupBy(x => x.Product.Id)
+			.Select(g => g.First())
+			.ToList();
 	}
 
 	/// <summary>
-	/// Инициализирует кеш, загружая активные продукты из БД.
+	/// Жирность и фасовка — жёсткие ограничители.
+	/// Если параметр известен с обеих сторон и отличается, продукт не подходит.
+	/// Если одна сторона не знает параметр, сравнение по нему не блокируется.
 	/// </summary>
+	private static bool IsCompatible(ProductNameInfo input, ProductNameInfo candidate)
+	{
+		if (input.FatPercent.HasValue && candidate.FatPercent.HasValue &&
+			Math.Abs(input.FatPercent.Value - candidate.FatPercent.Value) > 0.05)
+			return false;
+
+		if (input.PackageSize.HasValue && candidate.PackageSize.HasValue)
+		{
+			if (input.PackageDimension != candidate.PackageDimension)
+				return false;
+
+			if (Math.Abs(input.PackageSize.Value - candidate.PackageSize.Value) > 0.01)
+				return false;
+		}
+
+		return true;
+	}
+
+	private IEnumerable<IndexedProduct> GetAllIndexedProducts() =>
+		_byAlias.Values.SelectMany(x => x);
+
 	private async Task EnsureInitializedAsync(CancellationToken ct)
 	{
-		if (_initialized) return;
+		if (_initialized)
+			return;
 
 		await _lock.WaitAsync(ct);
 		try
 		{
-			if (_initialized) return;
+			if (_initialized)
+				return;
 
 			_logger?.LogInformation("🔄 Загрузка справочника продуктов в кеш...");
 			var products = await _productRepository.GetProductsAsync(ct);
 			_logger?.LogInformation($"📦 Загружено {products.Count} активных продуктов");
 
-			int aliasesIndexed = 0;
 			foreach (var product in products)
 			{
-				// Индексируем все алиасы (это список нормализованных строк)
-				if (product.NameAliases != null)
+				var names = new List<string>();
+				if (product.NameAliases is { Count: > 0 })
+					names.AddRange(product.NameAliases);
+				names.Add(product.DisplayName);
+
+				foreach (var alias in names.Distinct(StringComparer.OrdinalIgnoreCase))
 				{
-					foreach (var alias in product.NameAliases)
-					{
-						// Алиасы уже должны быть нормализованы, но на всякий случай ещё раз прогоним
-						var normalizedAlias = _normalizer.Normalize(alias);
-						if (!string.IsNullOrWhiteSpace(normalizedAlias))
-							_index.TryAdd(normalizedAlias, product);
+					var normalized = _normalizer.Normalize(alias);
+					if (string.IsNullOrWhiteSpace(normalized))
+						continue;
 
-						aliasesIndexed++;
-					}
-				}
+					var info = ProductNameParser.Parse(normalized);
+					var entry = new IndexedProduct(product, info);
+					AddToIndex(_byAlias, info.Normalized, entry);
 
-				// Если алиасов нет, добавим нормализованное DisplayName как fallback
-				if (product.NameAliases == null || product.NameAliases.Count == 0)
-				{
-					var normalizedDisplay = _normalizer.Normalize(product.DisplayName);
-					if (!string.IsNullOrWhiteSpace(normalizedDisplay))
-						_index.TryAdd(normalizedDisplay, product);
-
-					aliasesIndexed++;
+					if (!string.IsNullOrWhiteSpace(info.BaseName))
+						AddToIndex(_byBaseName, info.BaseName, entry);
 				}
 			}
 
-			_logger?.LogInformation($"✅ Кеш инициализирован: загружено {products.Count} продуктов, {aliasesIndexed} алиасов");
+			_logger?.LogInformation(
+				"✅ Кеш инициализирован: {Products} продуктов, {Aliases} полных ключей, {BaseNames} базовых имён",
+				products.Count, _byAlias.Count, _byBaseName.Count);
 			_initialized = true;
 		}
 		catch (Exception ex)
@@ -148,16 +256,29 @@ public class ProductMatcher : IProductMatcher
 		}
 	}
 
-	/// <summary>
-	/// Принудительно обновляет кеш (например, после изменения справочника продуктов).
-	/// </summary>
+	private static void AddToIndex(
+		ConcurrentDictionary<string, List<IndexedProduct>> index,
+		string key,
+		IndexedProduct entry)
+	{
+		var list = index.GetOrAdd(key, _ => new List<IndexedProduct>());
+		lock (list)
+		{
+			if (!list.Any(x =>
+					x.Product.Id == entry.Product.Id &&
+					string.Equals(x.Info.Normalized, entry.Info.Normalized, StringComparison.OrdinalIgnoreCase)))
+				list.Add(entry);
+		}
+	}
+
 	public async Task RefreshAsync(CancellationToken ct = default)
 	{
 		await _lock.WaitAsync(ct);
 		try
 		{
 			_logger?.LogInformation("🔄 Принудительное обновление кеша продуктов...");
-			_index.Clear();
+			_byAlias.Clear();
+			_byBaseName.Clear();
 			_initialized = false;
 			_logger?.LogInformation("✅ Кеш очищен, будет перезагружен при следующем вызове");
 		}
@@ -166,4 +287,6 @@ public class ProductMatcher : IProductMatcher
 			_lock.Release();
 		}
 	}
+
+	private sealed record IndexedProduct(ProductEntity Product, ProductNameInfo Info);
 }
