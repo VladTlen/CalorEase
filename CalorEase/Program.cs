@@ -93,6 +93,7 @@ builder.Services.AddScoped<CalorEase.Web.CurrentUserService>();
 builder.Services.AddScoped<CalorEase.Web.DashboardService>();
 builder.Services.AddScoped<CalorEase.Web.ReceiptsService>();
 builder.Services.AddScoped<CalorEase.Web.SettingsService>();
+builder.Services.AddScoped<CalorEase.Web.PriceAnalyticsService>();
 
 // 9. Swagger (опционально)
 builder.Services.AddEndpointsApiExplorer();

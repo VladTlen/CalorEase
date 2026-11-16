@@ -48,7 +48,8 @@
 - `POST /api/processing/rematch` — re-run matcher on unmatched items.
 
 ## Web UI specifics
-- Blazor Web App is hosted inside the API. Protected pages: `/dashboard`, `/receipts`, `/settings`; placeholders: `/products`, `/analytics`.
+- Blazor Web App is hosted inside the API. Protected pages: `/dashboard`, `/receipts`, `/settings`, `/analytics`; `/products` is a placeholder.
+- `/analytics` compares only exact product + normalized unit (kg/l/piece), shows movement, spread, store differences and month-over-month basket coverage.
 - Cookie authentication is shared with `/account` and Google OAuth.
 - `UserProfiles` stores weight/height/age/activity/goal and user-editable daily targets.
 - `Receipts.IsDeleted`/`DeletedAt` implement soft delete; `StoreName` is parsed for Pyaterochka receipts.

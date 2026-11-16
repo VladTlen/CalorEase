@@ -1,19 +1,227 @@
 @page "/analytics"
 @attribute [Authorize]
 @rendermode InteractiveServer
+@inject PriceAnalyticsService PriceAnalytics
 
 <div class="page">
     <div class="page-head">
         <div>
-            <div class="eyebrow">ИССЛЕДОВАНИЕ</div>
-            <h1>Аналитика</h1>
-            <p class="muted">Сравнение месяцев, категории и динамика цен будут здесь.</p>
+            <div class="eyebrow">ЦЕНЫ</div>
+            <h1>Аналитика цен</h1>
+            <p class="muted">Сравниваем только одинаковые товары и одинаковые единицы: за кг, за литр или за штуку.</p>
         </div>
+        <label class="month-picker">
+            <span>Период</span>
+            <select value="@Period" @onchange="OnPeriodChanged">
+                <option value="1">1 месяц</option>
+                <option value="3">3 месяца</option>
+                <option value="6">6 месяцев</option>
+                <option value="12">12 месяцев</option>
+                <option value="0">Всё время</option>
+            </select>
+        </label>
     </div>
-    <div class="empty-state">
-        <div class="empty-icon">◔</div>
-        <h2>Готовим аналитику</h2>
-        <p>Сначала — стабильные данные и удобный обзор покупок. Затем — цены и сравнение корзины.</p>
-        <a class="btn btn-secondary" href="/dashboard">На главную</a>
-    </div>
+
+    @if (loading)
+    {
+        <div class="skeleton-grid">
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+        </div>
+    }
+    else if (data is null)
+    {
+        <div class="empty-state">
+            <div class="empty-icon">◔</div>
+            <h2>Недостаточно данных</h2>
+            <p>Для сравнения цен нужны хотя бы две покупки одного и того же продукта.</p>
+        </div>
+    }
+    else
+    {
+        <section class="analytics-summary">
+            <article class="summary-card">
+                <div class="card-label">Товаров с историей</div>
+                <strong>@data.ProductsWithHistory</strong>
+                <span>наблюдений: @data.ObservationsCount</span>
+            </article>
+            <article class="summary-card">
+                <div class="card-label">Период</div>
+                <strong>@data.From.ToString("dd.MM.yy") — @data.To.ToString("dd.MM.yy")</strong>
+                <span>по чекам</span>
+            </article>
+            @if (data.Basket is not null)
+            {
+                <article class="summary-card summary-highlight">
+                    <div class="card-label">Корзина к прошлому месяцу</div>
+                    <strong class="@(data.Basket.ChangePercent > 0 ? "delta-up" : "delta-down")">
+                        @(data.Basket.ChangePercent >= 0 ? "+" : "")@data.Basket.ChangePercent.ToString("0.0")%
+                    </strong>
+                    <span>сравнимо: @data.Basket.CoveragePercent.ToString("0")% товаров</span>
+                </article>
+            }
+        </section>
+
+        @if (data.Basket is not null)
+        {
+            <section class="panel basket-panel">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-label">Корзина</div>
+                        <h2>Изменение сопоставимой корзины</h2>
+                    </div>
+                    <span class="badge">@data.Basket.ComparableProducts из @data.Basket.CurrentProducts товаров</span>
+                </div>
+                <div class="basket-line">
+                    <div><span>Текущий месяц</span><strong>@Money(data.Basket.CurrentCost)</strong></div>
+                    <div class="basket-arrow">→</div>
+                    <div><span>Те же количества по прошлым ценам</span><strong>@Money(data.Basket.PreviousEquivalent)</strong></div>
+                    <div class="basket-change @(data.Basket.ChangePercent > 0 ? "delta-up" : "delta-down")">
+                        @(data.Basket.ChangePercent >= 0 ? "+" : "")@data.Basket.ChangePercent.ToString("0.0")%
+                    </div>
+                </div>
+                <p class="muted small">Сравнение только по продуктам, которые были в обоих месяцах и измеряются одинаково.</p>
+            </section>
+        }
+
+        <section class="analytics-two-col">
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-label">Дорожает</div>
+                        <h2>Топ подорожавших</h2>
+                    </div>
+                </div>
+                @if (data.Risers.Count == 0)
+                {
+                    <div class="inline-empty">Нет товаров с ростом цены.</div>
+                }
+                else
+                {
+                    <div class="price-list">
+                        @foreach (var item in data.Risers)
+                        {
+                            <div class="price-row">
+                                <div class="price-name"><strong>@item.ProductName</strong><small>@item.DimensionLabel</small></div>
+                                <div class="price-nums"><span>@Money(item.FirstPrice) → @Money(item.LastPrice)</span><strong class="delta-up">+@item.ChangePercent.ToString("0.0")%</strong></div>
+                            </div>
+                        }
+                    </div>
+                }
+            </article>
+
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-label">Дешевеет</div>
+                        <h2>Топ подешевевших</h2>
+                    </div>
+                </div>
+                @if (data.Fallers.Count == 0)
+                {
+                    <div class="inline-empty">Нет товаров с падением цены.</div>
+                }
+                else
+                {
+                    <div class="price-list">
+                        @foreach (var item in data.Fallers)
+                        {
+                            <div class="price-row">
+                                <div class="price-name"><strong>@item.ProductName</strong><small>@item.DimensionLabel</small></div>
+                                <div class="price-nums"><span>@Money(item.FirstPrice) → @Money(item.LastPrice)</span><strong class="delta-down">@item.ChangePercent.ToString("0.0")%</strong></div>
+                            </div>
+                        }
+                    </div>
+                }
+            </article>
+        </section>
+
+        <section class="analytics-two-col">
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-label">Разброс</div>
+                        <h2>Самая большая разница</h2>
+                    </div>
+                </div>
+                @if (data.LargestSpread.Count == 0)
+                {
+                    <div class="inline-empty">Недостаточно наблюдений.</div>
+                }
+                else
+                {
+                    <div class="price-list">
+                        @foreach (var item in data.LargestSpread)
+                        {
+                            <div class="price-row">
+                                <div class="price-name"><strong>@item.ProductName</strong><small>@item.DimensionLabel</small></div>
+                                <div class="price-nums"><span>@Money(item.MinPrice) — @Money(item.MaxPrice)</span><strong>+@(((item.MaxPrice - item.MinPrice) / item.MinPrice * 100).ToString("0.0"))%</strong></div>
+                            </div>
+                        }
+                    </div>
+                }
+            </article>
+
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <div class="card-label">Магазины</div>
+                        <h2>Разница между магазинами</h2>
+                    </div>
+                </div>
+                @if (data.StoreComparisons.Count == 0)
+                {
+                    <div class="inline-empty">Нужны покупки одного товара в разных магазинах.</div>
+                }
+                else
+                {
+                    <div class="price-list">
+                        @foreach (var item in data.StoreComparisons)
+                        {
+                            <div class="price-row store-price-row">
+                                <div class="price-name"><strong>@item.ProductName</strong><small>@item.DimensionLabel</small></div>
+                                <div class="price-nums"><span>@item.CheapStore — @item.ExpensiveStore</span><strong>+@item.DifferencePercent.ToString("0.0")%</strong></div>
+                            </div>
+                        }
+                    </div>
+                }
+            </article>
+        </section>
+
+        <p class="data-note">Сравнение цен не является общей инфляцией: это изменение стоимости конкретных товаров в ваших покупках.</p>
+    }
 </div>
+
+@code {
+    private PriceAnalyticsData? data;
+    private bool loading = true;
+    private string Period { get; set; } = "6";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task OnPeriodChanged(ChangeEventArgs args)
+    {
+        Period = args.Value?.ToString() ?? Period;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        data = null;
+        try
+        {
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            var months = int.TryParse(Period, out var parsed) ? parsed : 6;
+            var from = months <= 0 ? new DateOnly(2000, 1, 1) : today.AddMonths(-months).AddDays(1);
+            data = await PriceAnalytics.LoadAsync(from, today);
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private static string Money(double value) =>
+        value.ToString("N2") + " ₽";
+}
