@@ -374,3 +374,4 @@ TestResults/
 coverage*
 
 **/Properties/launchSettings.json
+/CalorEase/appsettings.json

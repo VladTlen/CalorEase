@@ -21,6 +21,17 @@ CalorEase.EnvFileLoader.Load(Directory.GetCurrentDirectory(), AppContext.BaseDir
 
 var builder = WebApplication.CreateBuilder(args);
 
+var gmailAddress = Environment.GetEnvironmentVariable("GMAIL_ADDRESS");
+if (!string.IsNullOrWhiteSpace(gmailAddress))
+    builder.Configuration["Email:Address"] = gmailAddress;
+var gmailSenders = Environment.GetEnvironmentVariable("GMAIL_SENDERS");
+if (!string.IsNullOrWhiteSpace(gmailSenders))
+{
+    var senderList = gmailSenders.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    for (var i = 0; i < senderList.Length; i++)
+        builder.Configuration[$"Email:Senders:{i}"] = senderList[i];
+}
+
 // 1. Настройка логирования (можно добавить Serilog позже)
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
